@@ -48,7 +48,10 @@ From a tagged repository:
 gptchangelog generate
 ```
 
-GPTChangelog validates the Git range, calculates the next version locally, requests one structured release-note draft, validates it, and atomically inserts the rendered Markdown into `CHANGELOG.md`.
+GPTChangelog validates the Git range, calculates the next version locally,
+processes commit messages with GPT-6 Luna in batches, and requests one structured
+release-note draft from the selected model. It validates both stages and
+atomically inserts the rendered Markdown into `CHANGELOG.md`.
 
 Preview raw Markdown without modifying files:
 

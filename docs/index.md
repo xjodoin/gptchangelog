@@ -13,7 +13,7 @@ GPTChangelog generates source-grounded release notes from Git history while keep
 - Includes the root commit correctly for first releases
 - Classifies conventional and inferred commit types
 - Calculates the next semantic version locally
-- Makes one structured model request for release-note synthesis
+- Processes commit messages with GPT-6 Luna, then requests one release-note draft
 - Requires source commit IDs for generated entries
 - Renders consistent English, French, or Spanish Markdown
 - Rejects malformed or duplicate releases
@@ -22,7 +22,9 @@ GPTChangelog generates source-grounded release notes from Git history while keep
 
 ## Models
 
-The default `balanced` profile uses GPT-5.6 Terra. The `quality` profile uses GPT-5.6 Sol.
+GPT-6 Luna first processes commit messages using its default reasoning effort.
+The final changelog uses GPT-6.1 Sol with Codex's default `balanced` profile, or
+GPT-5.6 Terra with OpenAI's `balanced` profile. The `quality` profile uses GPT-5.6 Sol.
 
 ```bash
 gptchangelog generate --profile balanced

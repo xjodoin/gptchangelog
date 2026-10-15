@@ -142,7 +142,10 @@ def test_json_dry_run_keeps_stdout_machine_readable(tmp_path, monkeypatch, capsy
         "source_commit_count": 1,
         "used_fallback": False,
     }
-    assert "Generating 1 commits" in captured.err
+    assert "Processing 1 commits with codex/gpt-6-luna" in captured.err
+    assert "then generating the changelog with codex/gpt-5.6-terra" in " ".join(
+        captured.err.split()
+    )
     assert not (tmp_path / "CHANGELOG.md").exists()
 
 
@@ -324,4 +327,4 @@ def test_default_provider_is_codex_unless_selected(
 
     assert settings.provider == (config_provider or "codex")
     assert profile == "balanced"
-    assert model == ("gpt-5.6-terra" if config_provider == "openai" else "gpt-6-astra")
+    assert model == ("gpt-5.6-terra" if config_provider == "openai" else "gpt-6.1-sol")

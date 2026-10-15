@@ -176,6 +176,8 @@ def test_structured_request_and_rich_result_preserve_provenance(monkeypatch):
 
     def structured_response(**kwargs):
         calls.append(kwargs)
+        if kwargs["model"] == "gpt-6-luna":
+            return {commit.hash: commit.message for commit in commits}
         return _assignment_payload(_two_assignments(), _two_topic_descriptions())
 
     monkeypatch.setattr(
@@ -190,11 +192,11 @@ def test_structured_request_and_rich_result_preserve_provenance(monkeypatch):
         extra_context={"current_date": "2026-08-21"},
     )
 
-    assert len(calls) == 1
-    assignments = calls[0]["json_schema"]["properties"]["assignments"]
+    assert len(calls) == 2
+    assignments = calls[1]["json_schema"]["properties"]["assignments"]
     assert assignments["required"] == ["feat001", "fix0001"]
-    assert '"category_partitions"' in calls[0]["prompt"]
-    assert '"topic_slot_limits"' in calls[0]["prompt"]
+    assert '"category_partitions"' in calls[1]["prompt"]
+    assert '"topic_slot_limits"' in calls[1]["prompt"]
     assert result.version == "1.3.0"
     assert result.summary == "A concise release summary."
     assert result.used_fallback is False
@@ -207,12 +209,16 @@ def test_tuple_api_remains_compatible_with_legacy_entry_payload(monkeypatch):
     monkeypatch.setattr(
         openai_client,
         "create_structured_response",
-        lambda **_kwargs: {
-            "summary": "A concise release summary.",
-            "entries": [
-                {"description": "Adds a useful feature", "commit_ids": ["feat001"]}
-            ],
-        },
+        lambda **kwargs: (
+            {commit.hash: commit.message for commit in commits}
+            if kwargs["model"] == "gpt-6-luna"
+            else {
+                "summary": "A concise release summary.",
+                "entries": [
+                    {"description": "Adds a useful feature", "commit_ids": ["feat001"]}
+                ],
+            }
+        ),
     )
 
     changelog, version = generate_enhanced_changelog_and_version(

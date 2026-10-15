@@ -35,9 +35,9 @@ def reset_provider():
 
 def test_model_profiles_use_provider_specific_defaults():
     assert get_default_model(OPENAI_PROVIDER) == BALANCED_MODEL == "gpt-5.6-terra"
-    assert get_default_model(CODEX_PROVIDER) == "gpt-6-astra"
-    assert resolve_model(CODEX_PROVIDER) == "gpt-6-astra"
-    assert get_profile_model(CODEX_PROVIDER, "balanced") == "gpt-6-astra"
+    assert get_default_model(CODEX_PROVIDER) == "gpt-6.1-sol"
+    assert resolve_model(CODEX_PROVIDER) == "gpt-6.1-sol"
+    assert get_profile_model(CODEX_PROVIDER, "balanced") == "gpt-6.1-sol"
     assert get_profile_model(CODEX_PROVIDER, "quality") == QUALITY_MODEL
     assert get_profile_model(OPENAI_PROVIDER, "quality") == QUALITY_MODEL
     assert QUALITY_MODEL == "gpt-5.6-sol"
@@ -144,6 +144,8 @@ def test_codex_structured_response_uses_cli_output_schema(monkeypatch):
     assert result == {"summary": "Codex release"}
     assert observed["command"][:2] == ["codex-test", "exec"]
     assert "--ephemeral" in observed["command"]
+    assert "--ignore-user-config" in observed["command"]
+    assert not any("model_reasoning_effort" in arg for arg in observed["command"])
     assert ["--sandbox", "read-only"] == observed["command"][
         observed["command"].index("--sandbox") : observed["command"].index("--sandbox")
         + 2

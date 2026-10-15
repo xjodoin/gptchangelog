@@ -27,7 +27,8 @@ CODEX_PROVIDER: ProviderName = "codex"
 BALANCED_MODEL = "gpt-5.6-terra"
 QUALITY_MODEL = "gpt-5.6-sol"
 OPENAI_DEFAULT_MODEL = BALANCED_MODEL
-CODEX_DEFAULT_MODEL = "gpt-6-astra"
+CODEX_DEFAULT_MODEL = "gpt-6.1-sol"
+COMMIT_PROCESSING_MODEL = "gpt-6-luna"
 DEFAULT_MODEL_PROFILE: ModelProfile = "balanced"
 
 MODEL_PROFILES: Mapping[ProviderName, Mapping[ModelProfile, str]] = {
@@ -315,6 +316,7 @@ def _create_codex_response(
             settings.codex_executable,
             "exec",
             "--ephemeral",
+            "--ignore-user-config",
             "--sandbox",
             "read-only",
             "--skip-git-repo-check",

@@ -8,8 +8,8 @@ GPTChangelog keeps release mechanics deterministic: Git ranges are validated loc
 
 - Conventional-commit analysis with noise filtering and source commit tracking
 - Deterministic semantic-version increments
-- At most one structured model request per release
-- GPT-5.6 Terra balanced/default and GPT-5.6 Sol quality profiles
+- GPT-6 Luna commit processing in batches, followed by one structured release draft
+- GPT-6.1 Sol by default for Codex; configurable release model profiles
 - Markdown and JSON output with auditable entry-to-commit provenance
 - English, French, and Spanish rendering
 - Atomic, monotonic, duplicate-safe updates that preserve an `[Unreleased]` section
@@ -93,10 +93,16 @@ gptchangelog generate --profile quality
 
 The profiles resolve to:
 
-- `balanced` (default): `gpt-6-astra` for Codex; `gpt-5.6-terra` for OpenAI
+- `balanced` (default): `gpt-6.1-sol` for Codex; `gpt-5.6-terra` for OpenAI
 - `quality`: `gpt-5.6-sol`
 
 `--model` remains available as an explicit override.
+
+Before drafting the release, GPT-6 Luna condenses commit messages in batches of
+up to 40, using its default reasoning effort. The selected profile or `--model`
+controls the final changelog model; commit processing stays on Luna. Every
+source commit ID and its locally determined category are preserved and validated
+across both stages.
 
 ## Output and safety controls
 

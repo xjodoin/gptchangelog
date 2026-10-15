@@ -45,15 +45,25 @@ The parser validates the current version and preserves an existing `v` prefix. A
 
 ## Generation
 
-The generation path sends at most one request. Commit data is delimited as
-untrusted source content. The dynamic strict schema contains a summary, one
+The generation path first condenses commit messages with GPT-6 Luna in batches of
+up to 40, using the model's default reasoning effort. A strict per-ID schema and
+local validation reject omitted or unknown IDs and invalid descriptions. Only
+message text changes; original metadata, categories, and version decisions are
+retained. The selected release model then receives the processed messages.
+
+Commit data is delimited as untrusted source content in both stages. The final
+dynamic strict schema contains a summary, one
 required assignment property for every selected commit ID, and bounded shared
 topic descriptions. Each assignment's category is fixed by a single-value enum
 and its topic is restricted to that category's slots. This makes omitted,
 duplicated, or cross-category source coverage structurally impossible while
 still consolidating related commits into readable entries.
 
-The balanced default is GPT-6 Astra for Codex and GPT-5.6 Terra for OpenAI; GPT-5.6 Sol is the quality profile for both providers. The OpenAI provider uses the Responses API with Structured Outputs. The Codex provider delegates authentication and execution to the supported Codex client instead of parsing cached credentials.
+The balanced release model is GPT-6.1 Sol for Codex and GPT-5.6 Terra for OpenAI;
+GPT-5.6 Sol is the quality profile for both providers. The OpenAI provider uses
+the Responses API with Structured Outputs. The Codex provider delegates
+authentication and execution to the supported Codex client instead of parsing
+cached credentials, and ignores personal Codex configuration to retain model defaults.
 
 Large histories are bounded before model use. Inputs above the safety limit use
 validated deterministic entries so no source commit is silently truncated.

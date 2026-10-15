@@ -1,6 +1,6 @@
 ---
 title: Configuration
-description: Configure providers, GPT-5.6 profiles, models, and authentication.
+description: Configure providers, commit processing, release models, and authentication.
 ---
 
 # Configuration
@@ -28,10 +28,14 @@ Supported profiles are:
 
 | Profile | OpenAI model | Codex model |
 | --- | --- | --- |
-| `balanced` (default) | `gpt-5.6-terra` | `gpt-6-astra` |
+| `balanced` (default) | `gpt-5.6-terra` | `gpt-6.1-sol` |
 | `quality` | `gpt-5.6-sol` | `gpt-5.6-sol` |
 
 An explicit `--model` or `GPTCHANGELOG_MODEL` overrides the profile model.
+This selects the final changelog model. Commit messages are first processed by
+`gpt-6-luna` in batches of up to 40 using its default reasoning effort, for both
+providers. Commit processing does not override source IDs, categories, or the
+locally calculated version.
 
 ## Authentication
 
@@ -53,6 +57,8 @@ codex login
 ```
 
 GPTChangelog uses Codex's supported non-interactive client. Codex owns login caching and token refresh.
+Invocations ignore personal Codex configuration so model defaults, including
+Luna's reasoning effort, apply consistently; Codex authentication is retained.
 
 ## Precedence
 
@@ -60,7 +66,7 @@ GPTChangelog uses Codex's supported non-interactive client. Codex owns login cac
 2. `GPTCHANGELOG_PROVIDER`, `GPTCHANGELOG_PROFILE`, and `GPTCHANGELOG_MODEL`
 3. project configuration
 4. global configuration
-5. Codex provider and the balanced profile (GPT-6 Astra)
+5. Codex provider and the balanced profile (GPT-6.1 Sol for the release draft)
 
 When no provider is selected, Codex is used even if `OPENAI_API_KEY` is set. Select `openai` explicitly to use the API. Configuration files that omit `provider` also default to Codex.
 

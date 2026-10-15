@@ -216,7 +216,7 @@ def test_config_without_provider_defaults_to_codex(tmp_path):
     _write_project_config(tmp_path, ["[openai]", "profile = balanced"])
     config = load_openai_config(project_root=tmp_path)
     assert config["provider"] == "codex"
-    assert config["model"] == "gpt-6-astra"
+    assert config["model"] == "gpt-6.1-sol"
 
 
 def test_init_config_defaults_to_codex(tmp_path, monkeypatch):
@@ -227,4 +227,4 @@ def test_init_config_defaults_to_codex(tmp_path, monkeypatch):
     init_config()
     config = load_openai_config(project_root=tmp_path)
     assert config["provider"] == "codex"
-    assert config["model"] == "gpt-6-astra"
+    assert config["model"] == "gpt-6.1-sol"

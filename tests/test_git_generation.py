@@ -219,7 +219,7 @@ def test_semver_increment_is_deterministic(current, impact, expected):
         ("es", "### ✨ Funcionalidades"),
     ],
 )
-def test_structured_generation_is_one_call_and_localized(
+def test_structured_generation_processes_commits_then_localizes_release(
     monkeypatch, language, heading
 ):
     commits = [
@@ -230,6 +230,11 @@ def test_structured_generation_is_one_call_and_localized(
 
     def fake_structured_response(**kwargs):
         calls.append(kwargs)
+        if kwargs["model"] == "gpt-6-luna":
+            return {
+                "abc12345": "Adds a useful feature",
+                "def67890": "Fixes an edge case",
+            }
         return {
             "summary": "Release summary",
             "entries": [
@@ -262,9 +267,10 @@ def test_structured_generation_is_one_call_and_localized(
 
     assert version == "v1.3.0"
     assert heading in changelog
-    assert len(calls) == 1
-    assert "BEGIN_UNTRUSTED_COMMIT_DATA" in calls[0]["prompt"]
-    assert calls[0]["model"] == "gpt-5.6-terra"
+    assert len(calls) == 2
+    assert "BEGIN_UNTRUSTED_COMMIT_DATA" in calls[1]["prompt"]
+    assert calls[0]["model"] == "gpt-6-luna"
+    assert calls[1]["model"] == "gpt-5.6-terra"
     assert validate_changelog(changelog, version, language) == []
 
 
@@ -277,15 +283,19 @@ def test_missing_source_coverage_is_an_actionable_failure(monkeypatch):
     monkeypatch.setattr(
         openai_client,
         "create_structured_response",
-        lambda **kwargs: {
-            "summary": "Incomplete summary",
-            "entries": [
-                {
-                    "description": "Adds a useful feature",
-                    "commit_ids": ["abc12345"],
-                }
-            ],
-        },
+        lambda **kwargs: (
+            {commit.hash: "Processed change" for commit in commits}
+            if kwargs["model"] == "gpt-6-luna"
+            else {
+                "summary": "Incomplete summary",
+                "entries": [
+                    {
+                        "description": "Adds a useful feature",
+                        "commit_ids": ["abc12345"],
+                    }
+                ],
+            }
+        ),
         raising=False,
     )
 

@@ -1,4 +1,4 @@
-"""Compatibility API backed by the one-call structured generator."""
+"""Compatibility API backed by the staged structured generator."""
 
 from __future__ import annotations
 
@@ -104,7 +104,7 @@ def generate_changelog(
     language: Optional[str] = "en",
     template_root: Optional[str] = None,
 ) -> str:
-    """Generate localized Markdown through one structured model request."""
+    """Generate localized Markdown through commit processing and release synthesis."""
     del template_root
     commits = _legacy_commits(commit_messages)
     values = dict(context or {})
@@ -121,7 +121,7 @@ def generate_changelog_and_next_version(
     language: Optional[str] = "en",
     template_root: Optional[str] = None,
 ) -> Tuple[str, str]:
-    """Generate a changelog and deterministic version with one model call."""
+    """Generate a changelog and deterministic version through the staged pipeline."""
     processed = process_commit_messages(raw_commit_messages)
     next_version = determine_next_version(current_version, processed)
     changelog = generate_changelog(

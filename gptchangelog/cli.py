@@ -29,6 +29,7 @@ from .enhanced_openai_utils import (
 from .git_utils import ReleaseRange, get_repository_name, resolve_release_range
 from .openai_client import (
     CODEX_PROVIDER,
+    COMMIT_PROCESSING_MODEL,
     DEFAULT_MODEL_PROFILE,
     OPENAI_PROVIDER,
     ProviderConfigurationError,
@@ -493,7 +494,9 @@ def run_gptchangelog(args: argparse.Namespace) -> int:
 
     _diagnostic(
         args,
-        f"Generating {len(commits)} commits with {provider_settings.provider}/{model} ({profile}).",
+        f"Processing {len(commits)} commits with {provider_settings.provider}/"
+        f"{COMMIT_PROCESSING_MODEL}, then generating the changelog "
+        f"with {provider_settings.provider}/{model} ({profile}).",
         "cyan",
     )
     try:
