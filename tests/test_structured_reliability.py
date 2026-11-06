@@ -83,12 +83,12 @@ def test_schema_requires_an_assignment_property_for_every_source_id():
     assert assignments["properties"]["fix0001"]["properties"]["category"]["enum"] == [
         "fix"
     ]
-    assert (
-        schema["properties"]["topic_descriptions"]["properties"]["feat"]["properties"][
-            "topic_1"
-        ]["minLength"]
-        == 1
-    )
+    # Slots are required structurally, but unused slots may have empty strings.
+    description_schema = schema["properties"]["topic_descriptions"]["properties"][
+        "feat"
+    ]["properties"]["topic_1"]
+    assert description_schema["type"] == "string"
+    assert "minLength" not in description_schema
 
 
 def test_schema_bounds_topic_slots_without_allowing_commit_omission():
@@ -165,6 +165,54 @@ def test_assignments_group_same_category_topic_with_one_shared_description():
         "commit_ids": ["feat001", "feat002"],
     }
     assert entries[1]["commit_ids"] == ["fix0001"]
+
+
+def _consolidated_docs_payload():
+    commits = [
+        _commit(f"docs{index:03d}", f"docs: update guide {index}", "docs")
+        for index in range(11)
+    ]
+    payload = _assignment_payload(
+        {commit.hash: {"category": "docs", "topic": "topic_1"} for commit in commits},
+        {"docs": {f"topic_{index}": "" for index in range(1, 7)}},
+    )
+    payload["topic_descriptions"]["docs"]["topic_1"] = "Updates the guides"
+    return commits, payload
+
+
+@pytest.mark.parametrize("unused_description", ["", " \n\t", "An unused description"])
+def test_unused_topic_descriptions_do_not_prevent_consolidation(unused_description):
+    commits, payload = _consolidated_docs_payload()
+    payload["topic_descriptions"]["docs"]["topic_6"] = unused_description
+
+    _summary, entries = enhanced_openai_utils._validated_payload(payload, commits)
+
+    assert entries == [
+        {
+            "category": "docs",
+            "description": "Updates the guides",
+            "commit_ids": [commit.hash for commit in commits],
+        }
+    ]
+
+
+@pytest.mark.parametrize("description", ["", " \n\t"])
+def test_used_topic_requires_nonempty_description(description):
+    commits, payload = _consolidated_docs_payload()
+    payload["assignments"][commits[-1].hash]["topic"] = "topic_6"
+    payload["topic_descriptions"]["docs"]["topic_6"] = description
+
+    with pytest.raises(ChangelogValidationError, match="docs/topic_6 is empty"):
+        enhanced_openai_utils._validated_payload(payload, commits)
+
+
+@pytest.mark.parametrize("description", [None, 123])
+def test_unused_topic_description_must_still_be_a_string(description):
+    commits, payload = _consolidated_docs_payload()
+    payload["topic_descriptions"]["docs"]["topic_6"] = description
+
+    with pytest.raises(ChangelogValidationError, match="docs/topic_6"):
+        enhanced_openai_utils._validated_payload(payload, commits)
 
 
 def test_structured_request_and_rich_result_preserve_provenance(monkeypatch):

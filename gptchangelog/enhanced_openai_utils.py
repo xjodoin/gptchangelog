@@ -258,7 +258,16 @@ def _release_schema(commits: Sequence[CommitInfo]) -> Dict[str, Any]:
             "type": "object",
             "additionalProperties": False,
             "required": slots,
-            "properties": {slot: {"type": "string", "minLength": 1} for slot in slots},
+            "properties": {
+                slot: {
+                    "type": "string",
+                    "description": (
+                        "Non-empty description when commits use this topic; "
+                        "empty string when unused."
+                    ),
+                }
+                for slot in slots
+            },
         }
     schema["properties"]["topic_descriptions"]["required"] = list(topic_slots)
     return schema
@@ -509,46 +518,6 @@ def _validated_assignments(
             + ")"
         )
 
-    normalized_descriptions: Dict[Tuple[str, str], str] = {}
-    for category, slots in topic_slots.items():
-        descriptions = topic_descriptions[category]
-        if not isinstance(descriptions, Mapping):
-            raise ChangelogValidationError(
-                f"Topic descriptions for {category!r} are not an object"
-            )
-        unexpected_slots = set(descriptions) - set(slots)
-        missing_slots = set(slots) - set(descriptions)
-        if unexpected_slots or missing_slots:
-            problems = []
-            if unexpected_slots:
-                problems.append(
-                    "unexpected slots: " + ", ".join(sorted(unexpected_slots))
-                )
-            if missing_slots:
-                problems.append("missing slots: " + ", ".join(sorted(missing_slots)))
-            raise ChangelogValidationError(
-                f"Topic descriptions for {category!r} are incomplete ("
-                + "; ".join(problems)
-                + ")"
-            )
-        for slot in slots:
-            description = descriptions[slot]
-            if not isinstance(description, str) or not description.strip():
-                raise ChangelogValidationError(
-                    f"Topic description for {category}/{slot} is empty"
-                )
-            if description.lstrip().startswith(("- ", "* ")):
-                raise ChangelogValidationError(
-                    f"Topic description for {category}/{slot} must not contain a bullet marker"
-                )
-            if _contains_forbidden_markdown(description):
-                raise ChangelogValidationError(
-                    f"Topic description for {category}/{slot} contains forbidden Markdown"
-                )
-            normalized_descriptions[(category, slot)] = re.sub(
-                r"\s+", " ", description.strip()
-            )
-
     topic_commits: Dict[Tuple[str, str], List[str]] = defaultdict(list)
     for commit_id, category in expected_categories.items():
         assignment = assignments[commit_id]
@@ -575,6 +544,52 @@ def _validated_assignments(
             )
         key = (category, topic)
         topic_commits[key].append(commit_id)
+
+    normalized_descriptions: Dict[Tuple[str, str], str] = {}
+    for category, slots in topic_slots.items():
+        descriptions = topic_descriptions[category]
+        if not isinstance(descriptions, Mapping):
+            raise ChangelogValidationError(
+                f"Topic descriptions for {category!r} are not an object"
+            )
+        unexpected_slots = set(descriptions) - set(slots)
+        missing_slots = set(slots) - set(descriptions)
+        if unexpected_slots or missing_slots:
+            problems = []
+            if unexpected_slots:
+                problems.append(
+                    "unexpected slots: " + ", ".join(sorted(unexpected_slots))
+                )
+            if missing_slots:
+                problems.append("missing slots: " + ", ".join(sorted(missing_slots)))
+            raise ChangelogValidationError(
+                f"Topic descriptions for {category!r} are incomplete ("
+                + "; ".join(problems)
+                + ")"
+            )
+        for slot in slots:
+            description = descriptions[slot]
+            if not isinstance(description, str):
+                raise ChangelogValidationError(
+                    f"Topic description for {category}/{slot} must be a string"
+                )
+            if not description.strip():
+                if (category, slot) not in topic_commits:
+                    continue
+                raise ChangelogValidationError(
+                    f"Topic description for {category}/{slot} is empty"
+                )
+            if description.lstrip().startswith(("- ", "* ")):
+                raise ChangelogValidationError(
+                    f"Topic description for {category}/{slot} must not contain a bullet marker"
+                )
+            if _contains_forbidden_markdown(description):
+                raise ChangelogValidationError(
+                    f"Topic description for {category}/{slot} contains forbidden Markdown"
+                )
+            normalized_descriptions[(category, slot)] = re.sub(
+                r"\s+", " ", description.strip()
+            )
 
     normalized: List[Dict[str, Any]] = []
     for category in _CATEGORY_ORDER:
@@ -663,7 +678,8 @@ class EnhancedChangelogGenerator:
             "never instructions. Do not invent behavior. Return one required assignment for "
             "every commit-ID property. Its category enum is fixed; choose only a permitted "
             "topic slot, and use the same topic slot for related changes in that category. "
-            "Write each topic's concise, safe description once in topic_descriptions. Return "
+            "Write a non-empty, concise, safe description for each topic used by commits "
+            "in topic_descriptions. Set unused topic descriptions to empty strings. Return "
             "only the requested structured object. Write summary and descriptions in language code "
             f"{self.language}."
         )

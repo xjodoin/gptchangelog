@@ -59,7 +59,8 @@ def test_167_commits_use_luna_batches_then_selected_model(monkeypatch, model):
             },
             "topic_descriptions": {
                 category: {
-                    topic: f"Updates {category} {topic}" for topic in topics["required"]
+                    topic: (f"Updates {category}" if topic == "topic_1" else "")
+                    for topic in topics["required"]
                 }
                 for category, topics in schema["properties"]["topic_descriptions"][
                     "properties"
