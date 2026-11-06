@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Configure providers, GPT-5.6 profiles, models, and authentication.">
+        <meta name="description" content="Configure providers, commit processing, release models, and authentication.">
       
       
         <meta name="author" content="xjodoin">
@@ -71,7 +71,7 @@
   
 
   
-  <meta name="description" content="Configure providers, GPT-5.6 profiles, models, and authentication.">
+  <meta name="description" content="Configure providers, commit processing, release models, and authentication.">
   <meta name="author" content="xjodoin">
   
   <meta name="keywords" content="changelog generator, AI changelog, git changelog, Conventional Commits, semantic versioning, release notes, Python CLI, OpenAI GPT">
@@ -84,7 +84,7 @@
   <meta property="og:type" content="article">
   
   <meta property="og:title" content="Configuration - GPTChangelog">
-  <meta property="og:description" content="Configure providers, GPT-5.6 profiles, models, and authentication.">
+  <meta property="og:description" content="Configure providers, commit processing, release models, and authentication.">
   <meta property="og:url" content="https://xjodoin.github.io/gptchangelog/user-guide/configuration/">
   
     
@@ -93,12 +93,12 @@
     <meta property="og:image:alt" content="GPTChangelog logo">
   
   <meta property="article:published_time" content="<span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="March 10, 2025 20:09:27 UTC">March 10, 2025</span>">
-  <meta property="article:modified_time" content="<span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="September 15, 2026 18:14:03 UTC">September 15, 2026</span>">
+  <meta property="article:modified_time" content="<span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="October 15, 2026 15:35:09 UTC">October 15, 2026</span>">
 
   
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Configuration - GPTChangelog">
-  <meta name="twitter:description" content="Configure providers, GPT-5.6 profiles, models, and authentication.">
+  <meta name="twitter:description" content="Configure providers, commit processing, release models, and authentication.">
   
     
       <meta name="twitter:image" content="https://xjodoin.github.io/gptchangelog/assets/images/logo.png">
@@ -131,7 +131,7 @@
     "name": "GPTChangelog",
     "applicationCategory": "DeveloperApplication",
     "operatingSystem": "macOS, Linux, Windows",
-    "description": "Configure providers, GPT-5.6 profiles, models, and authentication.",
+    "description": "Configure providers, commit processing, release models, and authentication.",
     "url": "https://xjodoin.github.io/gptchangelog/user-guide/configuration/",
     "downloadUrl": "https://pypi.org/project/gptchangelog/",
     "softwareVersion": "",
@@ -1021,7 +1021,7 @@
 <tr>
 <td><code>balanced</code> (default)</td>
 <td><code>gpt-5.6-terra</code></td>
-<td><code>gpt-6-astra</code></td>
+<td><code>gpt-6.1-sol</code></td>
 </tr>
 <tr>
 <td><code>quality</code></td>
@@ -1030,7 +1030,11 @@
 </tr>
 </tbody>
 </table>
-<p>An explicit <code>--model</code> or <code>GPTCHANGELOG_MODEL</code> overrides the profile model.</p>
+<p>An explicit <code>--model</code> or <code>GPTCHANGELOG_MODEL</code> overrides the profile model.
+This selects the final changelog model. Commit messages are first processed by
+<code>gpt-6-luna</code> in batches of up to 40 using its default reasoning effort, for both
+providers. Commit processing does not override source IDs, categories, or the
+locally calculated version.</p>
 <h2 id="authentication">Authentication<a class="headerlink" href="#authentication" title="Permanent link">&para;</a></h2>
 <p>For the OpenAI provider, use an environment variable:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">OPENAI_API_KEY</span><span class="o">=</span><span class="s1">'...'</span>
@@ -1042,14 +1046,16 @@ repair it.</p>
 <p>For Codex subscription access:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>codex<span class="w"> </span>login
 </code></pre></div>
-<p>GPTChangelog uses Codex's supported non-interactive client. Codex owns login caching and token refresh.</p>
+<p>GPTChangelog uses Codex's supported non-interactive client. Codex owns login caching and token refresh.
+Invocations ignore personal Codex configuration so model defaults, including
+Luna's reasoning effort, apply consistently; Codex authentication is retained.</p>
 <h2 id="precedence">Precedence<a class="headerlink" href="#precedence" title="Permanent link">&para;</a></h2>
 <ol>
 <li><code>--provider</code>, <code>--profile</code>, and <code>--model</code></li>
 <li><code>GPTCHANGELOG_PROVIDER</code>, <code>GPTCHANGELOG_PROFILE</code>, and <code>GPTCHANGELOG_MODEL</code></li>
 <li>project configuration</li>
 <li>global configuration</li>
-<li>Codex provider and the balanced profile (GPT-6 Astra)</li>
+<li>Codex provider and the balanced profile (GPT-6.1 Sol for the release draft)</li>
 </ol>
 <p>When no provider is selected, Codex is used even if <code>OPENAI_API_KEY</code> is set. Select <code>openai</code> explicitly to use the API. Configuration files that omit <code>provider</code> also default to Codex.</p>
 <p>Provider overrides do not accidentally reuse a model configured for a different provider.</p>
@@ -1082,7 +1088,7 @@ repair it.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="September 15, 2026 18:14:03 UTC">September 15, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="October 15, 2026 15:35:09 UTC">October 15, 2026</span>
   </span>
 
     
