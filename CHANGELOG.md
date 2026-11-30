@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [v0.12.0] - 2026-11-30
+
+### ✨ Features
+
+- Run `gptchangelog` in a terminal to preview the release notes, optionally edit them, and save the changelog.
+- After an interactive Markdown save, choose whether to commit only the changelog, create `release/<version>`, and push that branch to `origin`. Each Git prompt defaults to no.
+- Use `gptchangelog generate --ui plain` for a prompt-free write. Dry runs and JSON output skip Git actions.
+
+[Compare changes](https://github.com/xjodoin/gptchangelog/compare/v0.11.0...v0.12.0)
+
 ## [v0.11.0] - 2026-11-30
 
 GPTChangelog now checks for updates and builds release notes from validated commit assignments.

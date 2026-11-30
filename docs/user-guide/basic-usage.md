@@ -8,8 +8,12 @@ description: Generate, preview, validate, and write changelogs safely.
 ## Generate a release
 
 ```bash
-gptchangelog generate
+gptchangelog
 ```
+
+In a terminal, the bare command previews the draft, offers an edit, and saves
+the changelog. Use `gptchangelog generate --ui plain` to write it without prompts.
+With redirected streams or `CI` set, the bare command uses prompt-free generation.
 
 Without `--since`, GPTChangelog starts at the nearest reachable release tag.
 It can also use a newer tag on a separate release merge if a reachable parent
@@ -79,4 +83,17 @@ gptchangelog generate --ui textual
 gptchangelog generate --ui plain
 ```
 
-Textual requires the `tui` package extra. Auto mode uses it only in an interactive terminal; CI and redirected output remain plain.
+Textual requires the `tui` package extra. Use `--ui textual` for a full-screen
+review with the interactive prompts. The bare command keeps its prompts in the terminal.
+
+When an interactive run saves Markdown, it offers these actions in order.
+
+1. Commit the saved changelog on the current branch. The commit includes only that file.
+2. Create `release/<version>` at the new commit. Your current branch stays checked out.
+3. Push the new release branch to `origin`.
+
+Each confirmation defaults to no. Declining a step ends the Git prompts.
+The changelog is saved before the prompts. If it already had local edits or
+the repository is in the middle of a Git operation, review and commit the saved
+file manually. Dry runs, check mode, JSON output, and stdout output skip the
+Git prompts.

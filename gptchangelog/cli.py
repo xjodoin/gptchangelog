@@ -20,6 +20,7 @@ from packaging.version import Version
 from rich.console import Console
 from rich.markdown import Markdown
 from rich.prompt import Confirm
+from rich.text import Text
 
 from .config import init_config, load_openai_config, show_config
 from .enhanced_git_utils import get_enhanced_commit_data
@@ -27,7 +28,15 @@ from .enhanced_openai_utils import (
     analyze_changelog_quality,
     generate_enhanced_changelog_result,
 )
-from .git_utils import ReleaseRange, get_repository_name, resolve_release_range
+from .git_utils import (
+    ChangelogCommitTarget,
+    ReleaseRange,
+    commit_changelog,
+    get_repository_name,
+    prepare_changelog_commit,
+    resolve_release_range,
+    validate_ref,
+)
 from .openai_client import (
     CODEX_PROVIDER,
     COMMIT_PROCESSING_MODEL,
@@ -278,10 +287,17 @@ def canonicalize_contributors(names: Iterable[object]) -> List[str]:
     return sorted(preferred, key=lambda name: (name.casefold(), name))
 
 
+def _has_prompt_terminal() -> bool:
+    return sys.stdin.isatty() and sys.stderr.isatty()
+
+
 def _edit_changelog(changelog: str, args: argparse.Namespace) -> str:
-    if not sys.stdin.isatty() or not sys.stderr.isatty():
+    if not _has_prompt_terminal():
         raise RuntimeError("--interactive requires an interactive terminal.")
-    if not Confirm.ask("Would you like to edit the changelog?", console=_console()):
+    console = _console()
+    if not args.quiet:
+        console.print(Markdown(changelog))
+    if not Confirm.ask("Edit this changelog?", console=console, default=False):
         return changelog
 
     editor = shlex.split(os.environ.get("EDITOR", "vi"))
@@ -434,7 +450,11 @@ def determine_ui_mode(
 
 
 def display_result(
-    result: GenerationResult, ui_mode: str, args: argparse.Namespace
+    result: GenerationResult,
+    ui_mode: str,
+    args: argparse.Namespace,
+    *,
+    show_changelog: bool = True,
 ) -> str:
     if args.quiet or result.next_version is None:
         return "plain"
@@ -462,8 +482,9 @@ def display_result(
             )
 
     console = _console()
-    console.print("Generated changelog", style="bold")
-    console.print(Markdown(result.changelog))
+    if show_changelog:
+        console.print("Generated changelog", style="bold")
+        console.print(Markdown(result.changelog))
     console.print(f"Next version: {result.next_version}", style="bold")
     if args.stats and result.stats:
         console.print(
@@ -481,6 +502,69 @@ def display_result(
         for error in result.validation.get("validation_errors", []):
             console.print(f"- {error}", style="red")
     return "plain"
+
+
+def _offer_git_actions(
+    args: argparse.Namespace,
+    repo: git.Repo,
+    target: ChangelogCommitTarget,
+    version: str,
+    content: str,
+) -> int:
+    console = _console()
+    branch = f"release/{version.removeprefix('v')}"
+    ref = f"refs/heads/{branch}"
+    step = "Commit"
+    try:
+        if not Confirm.ask(
+            Text(f"Commit {target.path} on {target.branch}?"),
+            console=console,
+            default=False,
+        ):
+            return 0
+        sha = commit_changelog(repo, target, version, content)
+        _diagnostic(args, f"Committed {target.path} as {sha[:8]}.", "green")
+
+        step = "Release branch creation"
+        if not Confirm.ask(
+            f"Create {branch} at {sha[:8]}?", console=console, default=False
+        ):
+            return 0
+        repo.git.branch("--", branch, sha)
+        _diagnostic(args, f"Created {branch}.", "green")
+
+        if not any(remote.name == "origin" for remote in repo.remotes):
+            _diagnostic(
+                args, f"{branch} is local. No origin remote is configured.", "yellow"
+            )
+            return 0
+        step = "Release branch push"
+        if not Confirm.ask(f"Push {branch} to origin?", console=console, default=False):
+            return 0
+        if validate_ref(repo, ref) != sha:
+            raise ValueError(f"{branch} changed after it was created.")
+        try:
+            repo.git.push(
+                "--no-follow-tags",
+                "--recurse-submodules=no",
+                "--",
+                "origin",
+                f"{sha}:{ref}",
+            )
+        except git.GitCommandError:
+            _diagnostic(
+                args,
+                f"Could not push {branch} to origin. The local branch is ready to retry.",
+                "red",
+            )
+            return 1
+        _diagnostic(args, f"Pushed {branch} to origin.", "green")
+    except EOFError:
+        return 0
+    except (ValueError, git.GitError, OSError) as exc:
+        _diagnostic(args, f"{step} failed. The changelog is saved. {exc}", "red")
+        return 1
+    return 0
 
 
 def run_gptchangelog(args: argparse.Namespace) -> int:
@@ -626,6 +710,14 @@ def run_gptchangelog(args: argparse.Namespace) -> int:
         sys.stdout.write(render_artifact(result, "markdown"))
         return 0
 
+    git_target = None
+    git_skip_reason = None
+    if args.interactive and not args.check:
+        try:
+            git_target = prepare_changelog_commit(repo, repo_path, output_path)
+        except (ValueError, git.GitError, OSError) as exc:
+            git_skip_reason = str(exc)
+
     try:
         write_result = prepend_changelog_to_file(
             changelog,
@@ -643,9 +735,29 @@ def run_gptchangelog(args: argparse.Namespace) -> int:
             args, f"Changelog is valid; {output_path} was not modified.", "green"
         )
     else:
-        display_result(result, determine_ui_mode(args.ui), args)
+        ui_mode = (
+            "plain"
+            if args.interactive and args.ui == "auto"
+            else determine_ui_mode(args.ui)
+        )
+        display_result(
+            result,
+            ui_mode,
+            args,
+            show_changelog=not args.interactive or changelog != generation.changelog,
+        )
         action = "replaced" if write_result.replaced else "saved"
-        _diagnostic(args, f"Changelog {action} in {output_path}.", "green")
+        display_path = output_path
+        if args.interactive and output_path.is_relative_to(repo_path):
+            display_path = output_path.relative_to(repo_path)
+        _diagnostic(args, f"Changelog {action} to {display_path}.", "green")
+        if write_result.written:
+            if git_target is not None:
+                return _offer_git_actions(
+                    args, repo, git_target, next_version, write_result.content
+                )
+            if git_skip_reason is not None:
+                _diagnostic(args, git_skip_reason, "yellow")
     return 0
 
 
@@ -705,7 +817,8 @@ def _should_notify_updates(args: argparse.Namespace) -> bool:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Generate validated changelogs from Git history using AI"
+        description="Generate validated changelogs from Git history using AI",
+        epilog="Run gptchangelog with no arguments in a terminal to review the draft and choose Git actions.",
     )
     parser.add_argument(
         "-v",
@@ -748,7 +861,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--force", action="store_true", help="Replace an existing version"
     )
     generate.add_argument("--quiet", action="store_true", help="Suppress diagnostics")
-    generate.add_argument("-i", "--interactive", action="store_true")
+    generate.add_argument(
+        "-i",
+        "--interactive",
+        action="store_true",
+        help="Preview and edit the draft, then choose whether to commit, branch, and push",
+    )
     _add_provider_arguments(generate)
     generate.add_argument("--language", choices=["en", "fr", "es"], default="en")
     generate.add_argument("--stats", action="store_true")
@@ -766,6 +884,8 @@ def _normalized_argv(argv: Optional[Sequence[str]]) -> List[str]:
     values = list(sys.argv[1:] if argv is None else argv)
     commands = {"check-update", "config", "generate"}
     if not values:
+        if _has_prompt_terminal() and sys.stdout.isatty() and not os.environ.get("CI"):
+            return ["generate", "--interactive"]
         return ["generate"]
     if values[0] not in commands and values[0] not in {
         "-h",

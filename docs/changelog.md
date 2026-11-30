@@ -1,3 +1,10 @@
+## [v0.12.0] - 2026-11-30
+
+- Bare `gptchangelog` now starts an interactive draft review in a terminal.
+- After saving, you can commit the changelog, create a release branch, and push it with separate confirmations.
+
+[Full release notes](https://github.com/xjodoin/gptchangelog/blob/v0.12.0/CHANGELOG.md#v0120---2026-11-30)
+
 ## [v0.11.0] - 2026-11-30
 
 - Added PyPI update checks for local installations and the `gptchangelog check-update` command.

@@ -1,6 +1,7 @@
 import os
 import re
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple, cast
 
 import git
@@ -37,6 +38,115 @@ class ReleaseRange:
     from_sha: Optional[str]
     to_sha: str
     current_version: str
+
+
+@dataclass(frozen=True)
+class ChangelogCommitTarget:
+    path: str
+    branch: str
+    head: str
+
+
+_LITERAL_PATHS = {"GIT_LITERAL_PATHSPECS": "1"}
+
+
+def _changelog_status(repo: git.Repo, path: str) -> str:
+    return repo.git.status(
+        "--porcelain=v1",
+        "--untracked-files=all",
+        "--ignored",
+        "--",
+        path,
+        env=_LITERAL_PATHS,
+    )
+
+
+def _ensure_commit_ready(repo: git.Repo) -> None:
+    git_dir = Path(repo.git_dir)
+    if any(
+        (git_dir / state).exists()
+        for state in (
+            "MERGE_HEAD",
+            "CHERRY_PICK_HEAD",
+            "REVERT_HEAD",
+            "rebase-merge",
+            "rebase-apply",
+            "sequencer",
+        )
+    ):
+        raise ValueError(
+            "Finish the Git operation in progress before committing the changelog."
+        )
+    if repo.head.is_detached:
+        raise ValueError("Check out a branch before committing the changelog.")
+
+
+def prepare_changelog_commit(
+    repo: git.Repo, repo_path: Path, output_path: Path
+) -> ChangelogCommitTarget:
+    if not output_path.is_relative_to(repo_path):
+        raise ValueError("The changelog is outside the target repository.")
+    path = output_path.relative_to(repo_path).as_posix()
+    _ensure_commit_ready(repo)
+    if _changelog_status(repo, path):
+        raise ValueError(
+            "The changelog already has local changes. Review the saved file before committing it."
+        )
+    return ChangelogCommitTarget(
+        path, repo.active_branch.name, validate_ref(repo, "HEAD")
+    )
+
+
+def commit_changelog(
+    repo: git.Repo, target: ChangelogCommitTarget, version: str, content: str
+) -> str:
+    _ensure_commit_ready(repo)
+    if (
+        repo.active_branch.name != target.branch
+        or repo.head.commit.hexsha != target.head
+    ):
+        raise ValueError("The checked-out branch or commit changed during generation.")
+    assert repo.working_tree_dir is not None
+    path = Path(repo.working_tree_dir) / target.path
+    if path.is_symlink() or path.read_bytes() != content.encode("utf-8"):
+        raise ValueError("The saved changelog changed before it could be committed.")
+
+    status = _changelog_status(repo, target.path)[:2]
+    if status not in {" M", "??"}:
+        raise ValueError(
+            "The saved changelog has staged changes, is ignored, or has no changes to commit."
+        )
+    new_file = status == "??"
+    if new_file:
+        repo.git.add("--intent-to-add", "--", target.path, env=_LITERAL_PATHS)
+    try:
+        repo.git.commit(
+            "--only",
+            "-m",
+            f"docs: update changelog for v{version.removeprefix('v')}",
+            "--",
+            target.path,
+            env=_LITERAL_PATHS,
+        )
+    except git.GitCommandError:
+        if (
+            new_file
+            and repo.head.commit.hexsha == target.head
+            and not repo.git.diff(
+                "--cached", "--name-only", "--", target.path, env=_LITERAL_PATHS
+            )
+        ):
+            repo.git.reset("--quiet", "HEAD", "--", target.path, env=_LITERAL_PATHS)
+        raise
+    tip = validate_ref(repo, f"refs/heads/{target.branch}")
+    changed_paths = repo.git.diff("--name-only", "-z", target.head, tip)
+    if changed_paths != f"{target.path}\0" or [
+        parent.hexsha for parent in repo.commit(tip).parents
+    ] != [target.head]:
+        raise ValueError(
+            "The branch changed while committing. Review its commit before creating a release branch."
+        )
+    return tip
 
 
 def validate_ref(repo: git.Repo, ref: str) -> str:

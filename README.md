@@ -80,10 +80,23 @@ Use `gptchangelog config show` to inspect configuration and `gptchangelog config
 
 ## Basic usage
 
-Generate and safely insert a release into `CHANGELOG.md`:
+Run in a terminal to preview the draft, optionally edit it, and save `CHANGELOG.md`.
 
 ```bash
-gptchangelog generate
+gptchangelog
+```
+
+After saving, GPTChangelog offers to commit the changelog on the current branch,
+create `release/<version>` at that commit, and push the release branch to
+`origin`. Each step requires its own confirmation. The previously checked-out
+branch stays active, and unrelated staged changes stay in the index.
+
+Use `generate --ui plain` for a prompt-free write, or add `--interactive` when
+supplying options and you want the interactive flow.
+
+```bash
+gptchangelog generate --ui plain
+gptchangelog generate --repo ../another-project --interactive
 ```
 
 Generate raw Markdown without writing a file:
@@ -134,6 +147,7 @@ across both stages.
 --dry-run                    Print the artifact without writing
 --check                      Validate generation without modifying files
 --force                      Replace an existing version intentionally
+--interactive, -i            Preview, edit, and choose Git actions
 --quiet                      Suppress diagnostic output
 --ui auto|textual|plain      Select the review interface
 ```
@@ -142,7 +156,7 @@ Diagnostics and progress go to stderr. Raw Markdown or JSON goes to stdout only 
 JSON also defaults to stdout when `--output` is omitted, preventing accidental
 replacement of `CHANGELOG.md` with a machine-readable artifact.
 
-Textual is selected by `--ui auto` only in a capable interactive terminal. Use `--ui textual` to request it explicitly or `--ui plain` for CI.
+Interactive mode uses a single terminal flow. Use `--ui textual` to open the optional Textual review or `--ui plain` for CI.
 
 ## Configuration
 

@@ -276,6 +276,152 @@ def test_check_does_not_create_output(tmp_path, monkeypatch):
     assert not (tmp_path / "CHANGELOG.md").exists()
 
 
+def _interactive_prompts(monkeypatch, answers):
+    prompts = []
+    remaining = iter(answers)
+
+    def answer(prompt, *, console, default):
+        assert default is False
+        prompts.append(str(prompt))
+        return next(remaining)
+
+    monkeypatch.setattr(cli, "_has_prompt_terminal", lambda: True)
+    monkeypatch.setattr(cli.Confirm, "ask", staticmethod(answer))
+    return prompts
+
+
+@pytest.mark.parametrize(
+    "git_answers",
+    [[False], [True, False], [True, True, False], [True, True, True]],
+)
+@pytest.mark.parametrize("tracked", [False, True])
+def test_interactive_release_only_performs_confirmed_git_actions(
+    tmp_path, monkeypatch, git_answers, tracked
+):
+    project = tmp_path / "project"
+    project.mkdir()
+    repo = _repository(project)
+    repo.git.config("commit.gpgsign", "false")
+    repo.git.config("push.followTags", "true")
+    remote = git.Repo.init(tmp_path / "remote.git", bare=True)
+    repo.create_remote("origin", str(remote.git_dir))
+    if tracked:
+        (project / "CHANGELOG.md").write_text("# Changelog\n", encoding="utf-8")
+        repo.index.add(["CHANGELOG.md"])
+        repo.index.commit("docs: establish changelog")
+    head = repo.head.commit.hexsha
+    current_branch = repo.active_branch.name
+    repo.create_tag("internal-tag", message="Keep the tag local")
+    (project / "feature.txt").write_text("unrelated staged work\n", encoding="utf-8")
+    repo.index.add(["feature.txt"])
+    _fake_generation(monkeypatch)
+    prompts = _interactive_prompts(monkeypatch, [False, *git_answers])
+
+    assert cli.app(["generate", "--repo", str(project), "--interactive"]) == 0
+
+    assert prompts[0] == "Edit this changelog?"
+    assert prompts[1] == f"Commit CHANGELOG.md on {current_branch}?"
+    assert len(prompts) == 1 + len(git_answers)
+    assert repo.active_branch.name == current_branch
+    assert repo.git.diff("--cached", "--name-only") == "feature.txt"
+    assert "## [0.1.0]" in (project / "CHANGELOG.md").read_text(encoding="utf-8")
+    if git_answers[0]:
+        assert repo.head.commit.parents[0].hexsha == head
+        assert repo.git.diff("HEAD^", "HEAD", "--name-only") == "CHANGELOG.md"
+        assert prompts[2].startswith("Create release/0.1.0 at ")
+    else:
+        assert repo.head.commit.hexsha == head
+    if len(git_answers) >= 3:
+        assert repo.heads["release/0.1.0"].commit == repo.head.commit
+        assert prompts[3] == "Push release/0.1.0 to origin?"
+    else:
+        assert "release/0.1.0" not in repo.heads
+    assert [branch.name for branch in remote.heads] == (
+        ["release/0.1.0"] if git_answers == [True, True, True] else []
+    )
+    assert not remote.tags
+
+
+@pytest.mark.parametrize(
+    "mode", [["--dry-run"], ["--check"], ["--format", "json"], ["--output", "-"]]
+)
+def test_interactive_preview_never_offers_git_actions(tmp_path, monkeypatch, mode):
+    repo = _repository(tmp_path)
+    head = repo.head.commit.hexsha
+    _fake_generation(monkeypatch)
+    prompts = _interactive_prompts(monkeypatch, [False])
+
+    assert cli.app(["generate", "--repo", str(tmp_path), "--interactive", *mode]) == 0
+    assert prompts == ["Edit this changelog?"]
+    assert repo.head.commit.hexsha == head
+    assert not (tmp_path / "CHANGELOG.md").exists()
+
+
+def test_interactive_write_preserves_preexisting_changelog_staging(
+    tmp_path, monkeypatch, capsys
+):
+    repo = _repository(tmp_path)
+    changelog = tmp_path / "CHANGELOG.md"
+    changelog.write_text("# Changelog\n", encoding="utf-8")
+    repo.index.add(["CHANGELOG.md"])
+    repo.index.commit("docs: track changelog")
+    changelog.write_text("# Changelog\n\nExisting edit.\n", encoding="utf-8")
+    repo.index.add(["CHANGELOG.md"])
+    staged = repo.git.show(":CHANGELOG.md")
+    _fake_generation(monkeypatch)
+    prompts = _interactive_prompts(monkeypatch, [False])
+
+    assert cli.app(["generate", "--repo", str(tmp_path), "--interactive"]) == 0
+    assert prompts == ["Edit this changelog?"]
+    assert repo.git.show(":CHANGELOG.md") == staged
+    text = changelog.read_text(encoding="utf-8")
+    assert "Existing edit." in text and "## [0.1.0]" in text
+    assert "already has local changes" in " ".join(capsys.readouterr().err.split())
+
+
+def test_interactive_commit_failure_leaves_new_changelog_untracked(
+    tmp_path, monkeypatch
+):
+    repo = _repository(tmp_path)
+    head = repo.head.commit.hexsha
+    hook = tmp_path / "reject-commit" / "pre-commit"
+    hook.parent.mkdir()
+    hook.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+    hook.chmod(0o755)
+    repo.git.config("core.hooksPath", str(hook.parent))
+    _fake_generation(monkeypatch)
+    prompts = _interactive_prompts(monkeypatch, [False, True])
+
+    assert cli.app(["generate", "--repo", str(tmp_path), "--interactive"]) == 1
+    assert len(prompts) == 2
+    assert repo.head.commit.hexsha == head
+    assert repo.git.status("--porcelain=v1", "--", "CHANGELOG.md") == "?? CHANGELOG.md"
+
+
+def test_interactive_push_failure_preserves_the_release_branch(
+    tmp_path, monkeypatch, capsys
+):
+    project = tmp_path / "project"
+    project.mkdir()
+    repo = _repository(project)
+    repo.git.config("commit.gpgsign", "false")
+    remote = git.Repo.init(tmp_path / "remote.git", bare=True)
+    repo.create_remote("origin", str(remote.git_dir))
+    hook = tmp_path / "reject-push" / "pre-receive"
+    hook.parent.mkdir()
+    hook.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+    hook.chmod(0o755)
+    remote.git.config("core.hooksPath", str(hook.parent))
+    _fake_generation(monkeypatch)
+    prompts = _interactive_prompts(monkeypatch, [False, True, True, True])
+
+    assert cli.app(["generate", "--repo", str(project), "--interactive"]) == 1
+    assert prompts[-1] == "Push release/0.1.0 to origin?"
+    assert repo.heads["release/0.1.0"].commit == repo.head.commit
+    assert not remote.heads
+    assert "Could not push release/0.1.0" in capsys.readouterr().err
+
+
 def test_invalid_ref_fails_before_provider_resolution(tmp_path, monkeypatch):
     _repository(tmp_path)
 
@@ -347,9 +493,27 @@ def test_cli_profile_overrides_config_model(tmp_path, monkeypatch):
 
 def test_app_does_not_mutate_process_arguments(monkeypatch):
     monkeypatch.setattr(cli.sys, "argv", ["gptchangelog", "--help"])
+    monkeypatch.setattr(cli, "_has_prompt_terminal", lambda: False)
     original = list(cli.sys.argv)
     assert cli._normalized_argv([]) == ["generate"]
     assert cli.sys.argv == original
+
+
+@pytest.mark.parametrize(
+    "tty,ci,interactive",
+    [(True, False, True), (False, False, False), (True, True, False)],
+)
+def test_bare_cli_defaults_to_interactive_in_a_terminal(
+    monkeypatch, tty, ci, interactive
+):
+    for stream in ("stdin", "stdout", "stderr"):
+        monkeypatch.setattr(cli.sys, stream, _Stream(tty))
+    monkeypatch.delenv("CI", raising=False)
+    if ci:
+        monkeypatch.setenv("CI", "true")
+    expected = ["generate", "--interactive"] if interactive else ["generate"]
+    assert cli._normalized_argv([]) == expected
+    assert cli._normalized_argv(["generate"]) == ["generate"]
 
 
 @pytest.mark.parametrize("api_key", [None, "test-key"])
