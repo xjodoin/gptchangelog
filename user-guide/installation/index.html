@@ -93,7 +93,7 @@
     <meta property="og:image:alt" content="GPTChangelog logo">
   
   <meta property="article:published_time" content="<span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="March 10, 2025 20:09:27 UTC">March 10, 2025</span>">
-  <meta property="article:modified_time" content="<span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="August 21, 2026 15:06:18 UTC">August 21, 2026</span>">
+  <meta property="article:modified_time" content="<span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 30, 2026 17:44:00 UTC">November 30, 2026</span>">
 
   
   <meta name="twitter:card" content="summary_large_image">
@@ -511,10 +511,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#pip" class="md-nav__link">
+  <a href="#uv-and-uvx" class="md-nav__link">
     <span class="md-ellipsis">
       
-        pip
+        uv and uvx
       
     </span>
   </a>
@@ -522,10 +522,21 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#uv-and-uvx" class="md-nav__link">
+  <a href="#pipx-or-pip" class="md-nav__link">
     <span class="md-ellipsis">
       
-        uv and uvx
+        pipx or pip
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#update" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Update
       
     </span>
   </a>
@@ -911,10 +922,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#pip" class="md-nav__link">
+  <a href="#uv-and-uvx" class="md-nav__link">
     <span class="md-ellipsis">
       
-        pip
+        uv and uvx
       
     </span>
   </a>
@@ -922,10 +933,21 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#uv-and-uvx" class="md-nav__link">
+  <a href="#pipx-or-pip" class="md-nav__link">
     <span class="md-ellipsis">
       
-        uv and uvx
+        pipx or pip
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#update" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Update
       
     </span>
   </a>
@@ -975,19 +997,67 @@
 
 
 <h1 id="installation">Installation<a class="headerlink" href="#installation" title="Permanent link">&para;</a></h1>
-<p>GPTChangelog requires Python 3.12 or newer.</p>
-<h2 id="pip">pip<a class="headerlink" href="#pip" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>pip<span class="w"> </span>install<span class="w"> </span>gptchangelog
-</code></pre></div>
-<p>The Textual interface is optional:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>pip<span class="w"> </span>install<span class="w"> </span><span class="s1">'gptchangelog[tui]'</span>
-</code></pre></div>
+<p>GPTChangelog requires Python 3.12 or newer and Git.</p>
 <h2 id="uv-and-uvx">uv and uvx<a class="headerlink" href="#uv-and-uvx" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>uv<span class="w"> </span>tool<span class="w"> </span>install<span class="w"> </span>gptchangelog
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>gptchangelog<span class="w"> </span>--version
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="c1"># Ephemeral execution</span>
-<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>uvx<span class="w"> </span>gptchangelog<span class="w"> </span>--help
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>uv<span class="w"> </span>tool<span class="w"> </span>install<span class="w"> </span>gptchangelog
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>gptchangelog<span class="w"> </span>--version
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="c1"># Optional Textual interface</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>uv<span class="w"> </span>tool<span class="w"> </span>install<span class="w"> </span><span class="s1">'gptchangelog[tui]'</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="c1"># Run once without a persistent installation</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>uvx<span class="w"> </span>gptchangelog<span class="w"> </span>--help
+</code></pre></div>
+<p>If the installed command is unavailable on your <code>PATH</code>, run <code>uv tool update-shell</code>
+and open a new shell. Use <code>uv tool list</code> to see the installed version.</p>
+<h2 id="pipx-or-pip">pipx or pip<a class="headerlink" href="#pipx-or-pip" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>pipx<span class="w"> </span>install<span class="w"> </span>gptchangelog
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="c1"># In an activated virtual environment</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>gptchangelog
+</code></pre></div>
+<p>Use <code>'gptchangelog[tui]'</code> as the package requirement to include Textual.</p>
+<h2 id="update">Update<a class="headerlink" href="#update" title="Permanent link">&para;</a></h2>
+<p>Run <code>gptchangelog check-update</code> to compare the installed version with the latest
+compatible stable release on PyPI. The command works outside a Git repository
+and needs no provider login. An unavailable package index returns a nonzero
+exit code.</p>
+<p>Successful interactive generation performs the same check at most once every
+24 hours. Notices use stderr. Quiet, check, dry-run, JSON, stdout, and
+noninteractive invocations skip the automatic check, as do runs with <code>CI</code> set.
+Set <code>GPTCHANGELOG_NO_UPDATE_CHECK=1</code> to disable automatic checks. Network
+failures leave generation usable. Upgrade with the same tool you used to install.</p>
+<table>
+<thead>
+<tr>
+<th>Installation</th>
+<th>Upgrade command</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>uv tool install</code></td>
+<td><code>uv tool upgrade gptchangelog</code></td>
+</tr>
+<tr>
+<td><code>pipx install</code></td>
+<td><code>pipx upgrade gptchangelog</code></td>
+</tr>
+<tr>
+<td><code>pip</code> in a virtual environment</td>
+<td><code>python -m pip install --upgrade gptchangelog</code></td>
+</tr>
+<tr>
+<td>One-off <code>uvx</code></td>
+<td><code>uvx gptchangelog@latest --version</code></td>
+</tr>
+<tr>
+<td>Editable checkout</td>
+<td><code>git pull --ff-only</code> followed by <code>uv sync --locked</code></td>
+</tr>
+</tbody>
+</table>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>gptchangelog<span class="w"> </span>--version
 </code></pre></div>
 <h2 id="source-checkout">Source checkout<a class="headerlink" href="#source-checkout" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/xjodoin/gptchangelog.git
@@ -1022,7 +1092,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="August 21, 2026 15:06:18 UTC">August 21, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 30, 2026 17:44:00 UTC">November 30, 2026</span>
   </span>
 
     

@@ -93,7 +93,7 @@
     <meta property="og:image:alt" content="GPTChangelog logo">
   
   <meta property="article:published_time" content="<span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="March 10, 2025 23:49:38 UTC">March 10, 2025</span>">
-  <meta property="article:modified_time" content="<span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="August 21, 2026 15:06:18 UTC">August 21, 2026</span>">
+  <meta property="article:modified_time" content="<span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 30, 2026 17:37:49 UTC">November 30, 2026</span>">
 
   
   <meta name="twitter:card" content="summary_large_image">
@@ -1021,11 +1021,10 @@
 <h1 id="advanced-usage">Advanced Usage<a class="headerlink" href="#advanced-usage" title="Permanent link">&para;</a></h1>
 <h2 id="ci-friendly-output">CI-friendly output<a class="headerlink" href="#ci-friendly-output" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>gptchangelog<span class="w"> </span>generate<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span>--since<span class="w"> </span><span class="s2">"</span><span class="nv">$PREVIOUS_TAG</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span>--to<span class="w"> </span><span class="s2">"</span><span class="nv">$GITHUB_SHA</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span>--output<span class="w"> </span>release.md<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">  </span>--ui<span class="w"> </span>plain<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">  </span>--quiet
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span>--provider<span class="w"> </span>openai<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span>--since<span class="w"> </span><span class="s2">"</span><span class="nv">$PREVIOUS_TAG</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span>--to<span class="w"> </span><span class="s2">"</span><span class="nv">$GITHUB_SHA</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">  </span>--dry-run<span class="w"> </span>--format<span class="w"> </span>json<span class="w"> </span>&gt;<span class="w"> </span>release.json
 </code></pre></div>
 <p>Supply <code>OPENAI_API_KEY</code> through the CI environment. Creating a <code>.env</code> file does not export the variable and is not required by GPTChangelog.</p>
 <h2 id="json-artifact">JSON artifact<a class="headerlink" href="#json-artifact" title="Permanent link">&para;</a></h2>
@@ -1033,11 +1032,12 @@
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>jq<span class="w"> </span>-r<span class="w"> </span><span class="s1">'.changelog'</span><span class="w"> </span>release.json<span class="w"> </span>&gt;<span class="w"> </span>release.md
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>jq<span class="w"> </span>-r<span class="w"> </span><span class="s1">'.version'</span><span class="w"> </span>release.json
 </code></pre></div>
-<p>The JSON object includes repository and range metadata, version, changelog,
-contributors, statistics, validation results, provider, model, and a
+<p>The JSON object includes repository metadata, range labels and commit SHAs, version, changelog,
+contributors, statistics, validation results, both model IDs, and a
 <code>provenance</code> object. Provenance contains normalized entries with source commit
 IDs, source and covered commit counts, and whether deterministic large-input
-fallback was used.</p>
+fallback was used. An empty or fully filtered range returns <code>status: no_changes</code>,
+a null version, and zero commit counts without contacting a provider.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>jq<span class="w"> </span><span class="s1">'.provenance | {source_commit_count, covered_commit_count, entries}'</span><span class="w"> </span>release.json
 </code></pre></div>
 <h2 id="validate-without-writing">Validate without writing<a class="headerlink" href="#validate-without-writing" title="Permanent link">&para;</a></h2>
@@ -1056,10 +1056,9 @@ fallback was used.</p>
 <li>safe insertion into the target changelog</li>
 </ul>
 <h2 id="large-ranges">Large ranges<a class="headerlink" href="#large-ranges" title="Permanent link">&para;</a></h2>
-<p>GPTChangelog bounds source data before model use. If the structured input exceeds
-the current 100,000-character safety limit, it emits a validated deterministic
-entry for each analyzed commit instead of sending a partial history to the
-model. Prefer explicit release ranges for more useful AI summaries.</p>
+<p>GPTChangelog emits deterministic entries for the full analyzed range when the
+prompt exceeds 100,000 characters or the response schema exceeds the provider's
+1,000-value enum limit. Prefer explicit release ranges for more useful AI summaries.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>gptchangelog<span class="w"> </span>generate<span class="w"> </span>--since<span class="w"> </span>v3.0.0<span class="w"> </span>--to<span class="w"> </span>v3.1.0
 </code></pre></div>
 <h2 id="custom-rendering">Custom rendering<a class="headerlink" href="#custom-rendering" title="Permanent link">&para;</a></h2>
@@ -1099,7 +1098,7 @@ model. Prefer explicit release ranges for more useful AI summaries.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="August 21, 2026 15:06:18 UTC">August 21, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 30, 2026 17:37:49 UTC">November 30, 2026</span>
   </span>
 
     

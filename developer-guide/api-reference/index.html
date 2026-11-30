@@ -93,7 +93,7 @@
     <meta property="og:image:alt" content="GPTChangelog logo">
   
   <meta property="article:published_time" content="<span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="March 10, 2025 23:49:38 UTC">March 10, 2025</span>">
-  <meta property="article:modified_time" content="<span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="October 15, 2026 15:35:09 UTC">October 15, 2026</span>">
+  <meta property="article:modified_time" content="<span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 30, 2026 17:37:49 UTC">November 30, 2026</span>">
 
   
   <meta name="twitter:card" content="summary_large_image">
@@ -983,9 +983,11 @@
 <a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="n">release_range</span> <span class="o">=</span> <span class="n">resolve_release_range</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">since</span><span class="o">=</span><span class="s2">"v1.2.0"</span><span class="p">,</span> <span class="n">to_ref</span><span class="o">=</span><span class="s2">"HEAD"</span><span class="p">)</span>
 </code></pre></div>
 <p><code>resolve_release_range()</code> validates both refs and returns <code>ReleaseRange</code> with
-the display refs, immutable SHAs, and detected current version. If no tag is
-reachable, <code>from_ref</code> and <code>from_sha</code> are <code>None</code>, <code>current_version</code> is <code>0.0.0</code>,
-and downstream iteration includes the root commit.</p>
+the display refs, immutable SHAs, and detected current version. For a release
+merge integrated separately, <code>from_ref</code> names the tag and <code>from_sha</code> identifies
+the reachable parent used for commit selection. Without a usable tag,
+<code>from_ref</code> and <code>from_sha</code> are <code>None</code>, <code>current_version</code> is <code>0.0.0</code>, and downstream
+iteration includes the root commit.</p>
 <p>Use <code>get_enhanced_commit_data(from_ref, to_ref, repo_path=...)</code> to return
 analyzed <code>CommitInfo</code> values and aggregate statistics. Invalid refs propagate as
 Git errors.</p>
@@ -1000,7 +1002,7 @@ Git errors.</p>
 <a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>    <span class="n">current_version</span><span class="o">=</span><span class="s2">"v1.2.0"</span><span class="p">,</span>
 <a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>    <span class="n">project_name</span><span class="o">=</span><span class="s2">"example"</span><span class="p">,</span>
 <a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>    <span class="n">stats</span><span class="o">=</span><span class="n">stats</span><span class="p">,</span>
-<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a>    <span class="n">model</span><span class="o">=</span><span class="s2">"gpt-5.6-terra"</span><span class="p">,</span>
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a>    <span class="n">model</span><span class="o">=</span><span class="s2">"gpt-6.2-sol"</span><span class="p">,</span>
 <a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a>    <span class="n">language</span><span class="o">=</span><span class="s2">"en"</span><span class="p">,</span>
 <a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="p">)</span>
 <a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a>
@@ -1039,7 +1041,7 @@ this same pipeline.</p>
 <a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>    <span class="n">ProviderSettings</span><span class="p">(</span><span class="n">provider</span><span class="o">=</span><span class="s2">"openai"</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="s2">"..."</span><span class="p">,</span> <span class="n">max_retries</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
 <a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="p">)</span>
 <a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="n">payload</span> <span class="o">=</span> <span class="n">create_structured_response</span><span class="p">(</span>
-<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>    <span class="n">model</span><span class="o">=</span><span class="s2">"gpt-5.6-terra"</span><span class="p">,</span>
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>    <span class="n">model</span><span class="o">=</span><span class="s2">"gpt-6.2-sol"</span><span class="p">,</span>
 <a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a>    <span class="n">instructions</span><span class="o">=</span><span class="s2">"Summarize supplied changes."</span><span class="p">,</span>
 <a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a>    <span class="n">prompt</span><span class="o">=</span><span class="s2">"..."</span><span class="p">,</span>
 <a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a>    <span class="n">json_schema</span><span class="o">=</span><span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"object"</span><span class="p">,</span> <span class="s2">"properties"</span><span class="p">:</span> <span class="p">{},</span> <span class="s2">"additionalProperties"</span><span class="p">:</span> <span class="kc">False</span><span class="p">},</span>
@@ -1095,7 +1097,7 @@ for integrations, but the CLI generation path does not load prompt overrides.</p
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="October 15, 2026 15:35:09 UTC">October 15, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 30, 2026 17:37:49 UTC">November 30, 2026</span>
   </span>
 
     
