@@ -93,7 +93,7 @@
     <meta property="og:image:alt" content="GPTChangelog logo">
   
   <meta property="article:published_time" content="<span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="March 10, 2025 20:09:27 UTC">March 10, 2025</span>">
-  <meta property="article:modified_time" content="<span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 30, 2026 17:37:49 UTC">November 30, 2026</span>">
+  <meta property="article:modified_time" content="<span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 30, 2026 19:19:18 UTC">November 30, 2026</span>">
 
   
   <meta name="twitter:card" content="summary_large_image">
@@ -1020,8 +1020,11 @@
 
 <h1 id="basic-usage">Basic Usage<a class="headerlink" href="#basic-usage" title="Permanent link">&para;</a></h1>
 <h2 id="generate-a-release">Generate a release<a class="headerlink" href="#generate-a-release" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>gptchangelog<span class="w"> </span>generate
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>gptchangelog
 </code></pre></div>
+<p>In a terminal, the bare command previews the draft, offers an edit, and saves
+the changelog. Use <code>gptchangelog generate --ui plain</code> to write it without prompts.
+With redirected streams or <code>CI</code> set, the bare command uses prompt-free generation.</p>
 <p>Without <code>--since</code>, GPTChangelog starts at the nearest reachable release tag.
 It can also use a newer tag on a separate release merge if a reachable parent
 has the tagged tree and contains the other parents' histories. The range excludes
@@ -1068,7 +1071,19 @@ preserved. <code>--force</code> only replaces a matching existing release.</p>
 <a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>gptchangelog<span class="w"> </span>generate<span class="w"> </span>--ui<span class="w"> </span>textual
 <a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>gptchangelog<span class="w"> </span>generate<span class="w"> </span>--ui<span class="w"> </span>plain
 </code></pre></div>
-<p>Textual requires the <code>tui</code> package extra. Auto mode uses it only in an interactive terminal; CI and redirected output remain plain.</p>
+<p>Textual requires the <code>tui</code> package extra. Use <code>--ui textual</code> for a full-screen
+review with the interactive prompts. The bare command keeps its prompts in the terminal.</p>
+<p>When an interactive run saves Markdown, it offers these actions in order.</p>
+<ol>
+<li>Commit the saved changelog on the current branch. The commit includes only that file.</li>
+<li>Create <code>release/&lt;version&gt;</code> at the new commit. Your current branch stays checked out.</li>
+<li>Push the new release branch to <code>origin</code>.</li>
+</ol>
+<p>Each confirmation defaults to no. Declining a step ends the Git prompts.
+The changelog is saved before the prompts. If it already had local edits or
+the repository is in the middle of a Git operation, review and commit the saved
+file manually. Dry runs, check mode, JSON output, and stdout output skip the
+Git prompts.</p>
 
 
 
@@ -1091,7 +1106,7 @@ preserved. <code>--force</code> only replaces a matching existing release.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 30, 2026 17:37:49 UTC">November 30, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 30, 2026 19:19:18 UTC">November 30, 2026</span>
   </span>
 
     
