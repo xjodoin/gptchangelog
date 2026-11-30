@@ -55,7 +55,7 @@ Relative output paths are resolved against the target repository, not the caller
 gptchangelog generate --profile quality --check
 ```
 
-Balanced generation uses `gpt-5.6-terra`; quality generation uses `gpt-5.6-sol`.
+Balanced generation uses `gpt-6.2-sol`; quality generation uses `gpt-6.2-astra`.
 
 ## French and Spanish
 
@@ -86,10 +86,10 @@ gptchangelog generate --dry-run --format json | jq .validation
   run: |
     PREVIOUS_TAG="$(git describe --tags --abbrev=0 HEAD^)"
     gptchangelog generate \
+      --provider openai \
       --since "$PREVIOUS_TAG" \
       --to "$GITHUB_SHA" \
-      --output RELEASE_NOTES.md \
-      --ui plain
+      --dry-run --format json > release.json
 ```
 
 ## Diagnose a failure

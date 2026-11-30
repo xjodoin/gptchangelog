@@ -176,14 +176,14 @@ class EnhancedCommitAnalyzer:
         pattern = r"^(?P<type>[A-Za-z][\w-]*)(\((?P<scope>[^)]+)\))?(?P<breaking>!)?\s*:\s*(?P<message>.+)$"
 
         normalized = self._strip_ci_prefix(message.strip())
-        first_line = normalized.split("\n", 1)[0].strip()
-        match = re.match(pattern, first_line)
+        subject, separator, remainder = normalized.partition("\n")
+        match = re.match(pattern, subject.strip())
 
         if match:
             commit_type = match.group("type").lower()
             scope = match.group("scope")
             breaking_marker = match.group("breaking")
-            content = match.group("message")
+            content = match.group("message") + separator + remainder
             is_breaking = bool(breaking_marker) or self._detect_breaking_changes(
                 normalized, []
             )
@@ -298,7 +298,8 @@ class EnhancedCommitAnalyzer:
     def analyze_commit(self, commit) -> CommitInfo:
         """Analyze a single commit and extract detailed information."""
         message = self._commit_message_as_text(commit.message).strip()
-        files_changed = list(commit.stats.files.keys())
+        stats = commit.stats
+        files_changed = list(stats.files)
 
         # Parse conventional commit format
         commit_type, scope, clean_message, is_breaking_conv = (
@@ -327,8 +328,8 @@ class EnhancedCommitAnalyzer:
             author=commit.author.name,
             date=commit.committed_datetime,
             files_changed=files_changed,
-            insertions=commit.stats.total["insertions"],
-            deletions=commit.stats.total["deletions"],
+            insertions=stats.total["insertions"],
+            deletions=stats.total["deletions"],
             commit_type=commit_type,
             scope=scope,
             is_breaking=is_breaking,
@@ -391,7 +392,9 @@ class EnhancedCommitAnalyzer:
             if not message.strip():
                 continue
 
-            if self._is_noise_commit(message):
+            if self._is_noise_commit(message) and not self._detect_breaking_changes(
+                message, []
+            ):
                 self.skipped_commits.append(commit.hexsha[:8])
                 continue
 

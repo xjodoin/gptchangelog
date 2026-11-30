@@ -29,7 +29,10 @@ Model output is accepted only when it satisfies the structured schema and every 
 
 ## Git analysis
 
-The Git layer resolves `--to`, finds the newest reachable tag when `--since` is omitted, and distinguishes a tagged range from an initial untagged release. Invalid refs and Git command failures propagate to the CLI.
+The Git layer resolves `--to` and finds a release baseline when `--since` is omitted.
+A newer tag on a separate release merge is eligible if a reachable parent has the
+same tree and contains all the other parent commits. Invalid refs and Git command
+failures propagate to the CLI.
 
 Commit analysis produces typed records containing source SHA, message, author, timestamp, changed files, statistics, classification, breaking-change state, issue references, and components. Noise filtering records what was skipped instead of disguising an invalid range as an empty release.
 
@@ -53,14 +56,14 @@ retained. The selected release model then receives the processed messages.
 
 Commit data is delimited as untrusted source content in both stages. The final
 dynamic strict schema contains a summary, one
-required assignment property for every selected commit ID, and bounded shared
-topic descriptions. Each assignment's category is fixed by a single-value enum
-and its topic is restricted to that category's slots. This makes omitted,
-duplicated, or cross-category source coverage structurally impossible while
-still consolidating related commits into readable entries.
+required assignment property for every selected commit ID, and topic descriptions.
+Each category has one available slot per commit, so distinct changes can get
+separate entries. Its assignment schema fixes the category and allowed topics,
+and each commit in the category references that schema. Related commits can share
+one topic while retaining all their source IDs.
 
-The balanced release model is GPT-6.1 Sol for Codex and GPT-5.6 Terra for OpenAI;
-GPT-5.6 Sol is the quality profile for both providers. The OpenAI provider uses
+Both providers use GPT-6.2 Sol for the balanced profile and GPT-6.2 Astra for
+the quality profile. The OpenAI provider uses
 the Responses API with Structured Outputs. The Codex provider delegates
 authentication and execution to the supported Codex client instead of parsing
 cached credentials, and ignores personal Codex configuration to retain model defaults.

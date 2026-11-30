@@ -27,6 +27,9 @@ class ReleaseRange:
     ``from_ref`` is ``None`` for an initial release.  In that case callers must
     walk ``to_ref`` directly instead of constructing ``from_ref..to_ref``;
     doing so includes the repository's root commit.
+
+    For a separately integrated release merge, ``from_ref`` is the tag and
+    ``from_sha`` is the reachable parent that represents its release contents.
     """
 
     from_ref: Optional[str]
@@ -56,19 +59,50 @@ def remove_negated_breaking_phrases(message: str) -> str:
     return result
 
 
-def _require_ancestor(
-    repo: git.Repo, from_sha: str, to_sha: str, from_label: str, to_label: str
-) -> None:
-    """Reject ranges whose baseline is not in the target's history."""
+def _is_ancestor(repo: git.Repo, from_sha: str, to_sha: str) -> bool:
     try:
         repo.git.merge_base("--is-ancestor", from_sha, to_sha)
     except git.GitCommandError as exc:
         if exc.status == 1:
-            raise ValueError(
-                f"Invalid release range: {from_label!r} is not an ancestor of "
-                f"{to_label!r}. Choose a baseline reachable from the target."
-            ) from exc
+            return False
         raise
+    return True
+
+
+def _integrated_tag_parent(repo: git.Repo, tag_sha: str, to_sha: str) -> Optional[str]:
+    """Find a reachable parent with the tagged tree and all parent commits."""
+    tagged = repo.commit(tag_sha)
+    parents = tagged.parents
+    if len(parents) < 2:
+        return None
+    release_tree = tagged.tree
+    for parent in parents:
+        if (
+            parent.tree == release_tree
+            and _is_ancestor(repo, parent.hexsha, to_sha)
+            and all(
+                other == parent or _is_ancestor(repo, other.hexsha, parent.hexsha)
+                for other in parents
+            )
+        ):
+            return parent.hexsha
+    return None
+
+
+def _resolve_baseline(repo: git.Repo, ref: str, to_sha: str, to_ref: str) -> str:
+    from_sha = validate_ref(repo, ref)
+    if _is_ancestor(repo, from_sha, to_sha):
+        return from_sha
+    if _SEMVER_TAG_RE.fullmatch(ref) and repo.git.tag("--list", ref):
+        tag_sha = validate_ref(repo, f"refs/tags/{ref}")
+        if tag_sha == from_sha:
+            parent = _integrated_tag_parent(repo, tag_sha, to_sha)
+            if parent is not None:
+                return parent
+    raise ValueError(
+        f"Invalid release range: {ref!r} is not an ancestor of "
+        f"{to_ref!r}. Choose a baseline reachable from the target."
+    )
 
 
 def iter_release_commits(repo: git.Repo, from_ref: Optional[str], to_ref: str) -> Any:
@@ -76,8 +110,7 @@ def iter_release_commits(repo: git.Repo, from_ref: Optional[str], to_ref: str) -
     to_sha = validate_ref(repo, to_ref)
     if from_ref is None:
         return repo.iter_commits(to_sha, no_merges=True)
-    from_sha = validate_ref(repo, from_ref)
-    _require_ancestor(repo, from_sha, to_sha, from_ref, to_ref)
+    from_sha = _resolve_baseline(repo, from_ref, to_sha, to_ref)
     return repo.iter_commits(f"{from_sha}..{to_sha}", no_merges=True)
 
 
@@ -135,16 +168,47 @@ def get_latest_tag(repo: git.Repo, to_ref: str = "HEAD") -> Optional[str]:
         raise
 
 
+def _version_key(tag: str) -> tuple[int, ...]:
+    return tuple(map(int, tag.removeprefix("v").split(".")))
+
+
+def _automatic_baseline(
+    repo: git.Repo, to_sha: str
+) -> tuple[Optional[str], Optional[str]]:
+    reachable = get_latest_tag(repo, to_sha)
+    baseline = validate_ref(repo, f"refs/tags/{reachable}") if reachable else None
+    candidates = sorted(
+        (
+            tag
+            for tag in repo.git.tag("--no-merged", to_sha).splitlines()
+            if _SEMVER_TAG_RE.fullmatch(tag)
+        ),
+        key=_version_key,
+        reverse=True,
+    )
+    for tag in candidates:
+        if reachable is not None and _version_key(tag) <= _version_key(reachable):
+            break
+        parent = _integrated_tag_parent(
+            repo, validate_ref(repo, f"refs/tags/{tag}"), to_sha
+        )
+        if parent is not None and (
+            baseline is None or _is_ancestor(repo, baseline, parent)
+        ):
+            return tag, parent
+    return reachable, baseline
+
+
 def resolve_commit_range(
     repo: git.Repo, since: Optional[str] = None, to_ref: str = "HEAD"
 ) -> ReleaseRange:
     """Resolve refs and the current semantic version for a release."""
     to_sha = validate_ref(repo, to_ref)
-    from_ref = since if since is not None else get_latest_tag(repo, to_ref)
-    from_sha = None
-    if from_ref is not None:
-        from_sha = validate_ref(repo, from_ref)
-        _require_ancestor(repo, from_sha, to_sha, from_ref, to_ref)
+    if since is None:
+        from_ref, from_sha = _automatic_baseline(repo, to_sha)
+    else:
+        from_ref = since
+        from_sha = _resolve_baseline(repo, since, to_sha, to_ref)
     return ReleaseRange(
         from_ref=from_ref,
         to_ref=to_ref,

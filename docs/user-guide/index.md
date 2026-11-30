@@ -23,7 +23,7 @@ Start here to install, configure, and use GPTChangelog effectively. The guides b
   - Go to the Installation guide: [Installation](installation.md)
 
 - Configuration
-  - Configure providers, GPT-5.6 profiles, explicit models, and authentication.
+  - Configure providers, model profiles, explicit models, and authentication.
   - Go to the Configuration guide: [Configuration](configuration.md)
 
 - Basic Usage
@@ -43,4 +43,4 @@ Start here to install, configure, and use GPTChangelog effectively. The guides b
 - Follow Conventional Commits (feat:, fix:, docs:, refactor:, etc.) for clearer categorization.
 - Tag your releases (e.g., v1.2.3) so version detection works consistently.
 - Use `--check` in release automation before allowing a file update.
-- Commit processing uses GPT-6 Luna with default reasoning. The final `balanced` draft uses GPT-6.1 Sol for Codex and GPT-5.6 Terra for OpenAI. Use `--profile quality` for GPT-5.6 Sol.
+- Commit processing uses GPT-6 Luna with default reasoning. The final `balanced` draft uses GPT-6.2 Sol for both providers. Use `--profile quality` for GPT-6.2 Astra.

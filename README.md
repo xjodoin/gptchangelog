@@ -9,7 +9,7 @@ GPTChangelog keeps release mechanics deterministic: Git ranges are validated loc
 - Conventional-commit analysis with noise filtering and source commit tracking
 - Deterministic semantic-version increments
 - GPT-6 Luna commit processing in batches, followed by one structured release draft
-- GPT-6.1 Sol by default for Codex; configurable release model profiles
+- GPT-6.2 Sol by default for OpenAI and Codex
 - Markdown and JSON output with auditable entry-to-commit provenance
 - English, French, and Spanish rendering
 - Atomic, monotonic, duplicate-safe updates that preserve an `[Unreleased]` section
@@ -93,8 +93,8 @@ gptchangelog generate --profile quality
 
 The profiles resolve to:
 
-- `balanced` (default): `gpt-6.1-sol` for Codex; `gpt-5.6-terra` for OpenAI
-- `quality`: `gpt-5.6-sol`
+- `balanced` (default): `gpt-6.2-sol` for both providers
+- `quality`: `gpt-6.2-astra` for both providers
 
 `--model` remains available as an explicit override.
 
@@ -132,7 +132,6 @@ On POSIX systems, a configuration containing a stored API key must have mode
 [openai]
 provider = openai
 profile = balanced
-model = gpt-5.6-terra
 ```
 
 Environment and CLI precedence is:
@@ -186,10 +185,10 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: |
           gptchangelog generate \
+            --provider openai \
             --since "$(git describe --tags --abbrev=0 HEAD^)" \
             --to "$GITHUB_SHA" \
-            --output release.md \
-            --ui plain
+            --dry-run --format json > release.json
 ```
 
 ## Development
@@ -197,9 +196,9 @@ jobs:
 ```bash
 uv sync --dev --extra docs --extra release --extra tui
 uv run pytest --cov=gptchangelog
-uv run mypy --check-untyped-defs gptchangelog
-uv run black --check gptchangelog tests
-uv run isort --check-only gptchangelog tests
+uv run mypy --check-untyped-defs gptchangelog scripts
+uv run black --check gptchangelog scripts tests
+uv run isort --check-only gptchangelog scripts tests
 uv run mkdocs build --strict
 ```
 

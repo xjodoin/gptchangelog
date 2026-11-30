@@ -30,7 +30,7 @@ def _commit(index):
     )
 
 
-@pytest.mark.parametrize("model", ["gpt-6.1-sol", "custom-release-model"])
+@pytest.mark.parametrize("model", ["gpt-6.2-sol", "custom-release-model"])
 def test_167_commits_use_luna_batches_then_selected_model(monkeypatch, model):
     commits = [_commit(index) for index in range(167)]
     original_messages = [commit.message for commit in commits]
@@ -50,7 +50,7 @@ def test_167_commits_use_luna_batches_then_selected_model(monkeypatch, model):
             "summary": "A useful release.",
             "assignments": {
                 commit_id: {
-                    "category": assignment["properties"]["category"]["enum"][0],
+                    "category": assignment["$ref"].rsplit("/", 1)[1],
                     "topic": "topic_1",
                 }
                 for commit_id, assignment in schema["properties"]["assignments"][
@@ -122,7 +122,7 @@ def test_invalid_processing_stops_before_release_generation(monkeypatch, payload
 
     monkeypatch.setattr(openai_client, "create_structured_response", respond)
     with pytest.raises(ChangelogValidationError, match="Commit processing"):
-        EnhancedChangelogGenerator("gpt-6.1-sol").generate_enhanced_changelog_result(
+        EnhancedChangelogGenerator("gpt-6.2-sol").generate_enhanced_changelog_result(
             [_commit(0)], "1.0.1", {}
         )
     assert [call["model"] for call in calls] == ["gpt-6-luna"]
@@ -173,7 +173,7 @@ def test_release_provider_failure_after_processing_is_propagated(monkeypatch):
 
     monkeypatch.setattr(openai_client, "create_structured_response", respond)
     with pytest.raises(openai_client.ProviderError, match="Sol timed out"):
-        EnhancedChangelogGenerator("gpt-6.1-sol").generate_enhanced_changelog_result(
+        EnhancedChangelogGenerator("gpt-6.2-sol").generate_enhanced_changelog_result(
             [_commit(0)], "1.0.1", {}
         )
-    assert calls == ["gpt-6-luna", "gpt-6.1-sol"]
+    assert calls == ["gpt-6-luna", "gpt-6.2-sol"]

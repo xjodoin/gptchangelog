@@ -33,14 +33,12 @@ def reset_provider():
     configure_provider(ProviderSettings(provider=OPENAI_PROVIDER, api_key="test"))
 
 
-def test_model_profiles_use_provider_specific_defaults():
-    assert get_default_model(OPENAI_PROVIDER) == BALANCED_MODEL == "gpt-5.6-terra"
-    assert get_default_model(CODEX_PROVIDER) == "gpt-6.1-sol"
-    assert resolve_model(CODEX_PROVIDER) == "gpt-6.1-sol"
-    assert get_profile_model(CODEX_PROVIDER, "balanced") == "gpt-6.1-sol"
-    assert get_profile_model(CODEX_PROVIDER, "quality") == QUALITY_MODEL
-    assert get_profile_model(OPENAI_PROVIDER, "quality") == QUALITY_MODEL
-    assert QUALITY_MODEL == "gpt-5.6-sol"
+@pytest.mark.parametrize("provider", [OPENAI_PROVIDER, CODEX_PROVIDER])
+def test_model_profiles_use_current_models(provider):
+    assert get_default_model(provider) == BALANCED_MODEL == "gpt-6.2-sol"
+    assert resolve_model(provider) == "gpt-6.2-sol"
+    assert get_profile_model(provider, "fast") == "gpt-6.1-terra"
+    assert get_profile_model(provider, "quality") == QUALITY_MODEL == "gpt-6.2-astra"
 
 
 @pytest.mark.parametrize("provider", [OPENAI_PROVIDER, CODEX_PROVIDER])
@@ -78,13 +76,13 @@ def test_structured_openai_response_uses_strict_responses_schema(monkeypatch):
         "additionalProperties": False,
     }
     result = create_structured_response(
-        "gpt-5.6-terra", "Summarize", "commit data", schema, reasoning="medium"
+        "gpt-6.2-sol", "Summarize", "commit data", schema, reasoning="medium"
     )
 
     assert result == {"summary": "Safe release"}
     assert calls == [
         {
-            "model": "gpt-5.6-terra",
+            "model": "gpt-6.2-sol",
             "instructions": "Summarize",
             "input": "commit data",
             "store": False,
@@ -111,7 +109,7 @@ def test_structured_response_rejects_non_object_json(monkeypatch):
 
     with pytest.raises(StructuredResponseError, match="must be an object"):
         create_structured_response(
-            "gpt-5.6-terra", "instructions", "prompt", {"type": "object"}
+            "gpt-6.2-sol", "instructions", "prompt", {"type": "object"}
         )
 
 
@@ -138,7 +136,7 @@ def test_codex_structured_response_uses_cli_output_schema(monkeypatch):
     schema = {"type": "object", "properties": {"summary": {"type": "string"}}}
 
     result = create_structured_response(
-        "gpt-5.6-sol", "Write release notes", "commit data", schema
+        "gpt-6.2-astra", "Write release notes", "commit data", schema
     )
 
     assert result == {"summary": "Codex release"}
@@ -166,7 +164,7 @@ def test_codex_failure_propagates_without_retry_for_auth_error(monkeypatch):
     configure_provider(ProviderSettings(provider=CODEX_PROVIDER, max_retries=3))
 
     with pytest.raises(ProviderError, match="not logged in"):
-        provider_module.create_text_response("gpt-5.6-terra", "Do", "work")
+        provider_module.create_text_response("gpt-6.2-sol", "Do", "work")
     assert len(attempts) == 1
 
 

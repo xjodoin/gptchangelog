@@ -24,21 +24,22 @@ ReasoningEffort = Literal["minimal", "low", "medium", "high", "xhigh"]
 OPENAI_PROVIDER: ProviderName = "openai"
 CODEX_PROVIDER: ProviderName = "codex"
 
-BALANCED_MODEL = "gpt-5.6-terra"
-QUALITY_MODEL = "gpt-5.6-sol"
+FAST_MODEL = "gpt-6.1-terra"
+BALANCED_MODEL = "gpt-6.2-sol"
+QUALITY_MODEL = "gpt-6.2-astra"
 OPENAI_DEFAULT_MODEL = BALANCED_MODEL
-CODEX_DEFAULT_MODEL = "gpt-6.1-sol"
+CODEX_DEFAULT_MODEL = BALANCED_MODEL
 COMMIT_PROCESSING_MODEL = "gpt-6-luna"
 DEFAULT_MODEL_PROFILE: ModelProfile = "balanced"
 
 MODEL_PROFILES: Mapping[ProviderName, Mapping[ModelProfile, str]] = {
     OPENAI_PROVIDER: {
-        "fast": BALANCED_MODEL,
+        "fast": FAST_MODEL,
         "balanced": BALANCED_MODEL,
         "quality": QUALITY_MODEL,
     },
     CODEX_PROVIDER: {
-        "fast": BALANCED_MODEL,
+        "fast": FAST_MODEL,
         "balanced": CODEX_DEFAULT_MODEL,
         "quality": QUALITY_MODEL,
     },

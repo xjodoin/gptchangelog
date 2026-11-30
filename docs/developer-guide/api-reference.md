@@ -16,9 +16,11 @@ release_range = resolve_release_range(repo, since="v1.2.0", to_ref="HEAD")
 ```
 
 `resolve_release_range()` validates both refs and returns `ReleaseRange` with
-the display refs, immutable SHAs, and detected current version. If no tag is
-reachable, `from_ref` and `from_sha` are `None`, `current_version` is `0.0.0`,
-and downstream iteration includes the root commit.
+the display refs, immutable SHAs, and detected current version. For a release
+merge integrated separately, `from_ref` names the tag and `from_sha` identifies
+the reachable parent used for commit selection. Without a usable tag,
+`from_ref` and `from_sha` are `None`, `current_version` is `0.0.0`, and downstream
+iteration includes the root commit.
 
 Use `get_enhanced_commit_data(from_ref, to_ref, repo_path=...)` to return
 analyzed `CommitInfo` values and aggregate statistics. Invalid refs propagate as
@@ -37,7 +39,7 @@ markdown, version = generate_enhanced_changelog_and_version(
     current_version="v1.2.0",
     project_name="example",
     stats=stats,
-    model="gpt-5.6-terra",
+    model="gpt-6.2-sol",
     language="en",
 )
 
@@ -83,7 +85,7 @@ configure_provider(
     ProviderSettings(provider="openai", api_key="...", max_retries=2)
 )
 payload = create_structured_response(
-    model="gpt-5.6-terra",
+    model="gpt-6.2-sol",
     instructions="Summarize supplied changes.",
     prompt="...",
     json_schema={"type": "object", "properties": {}, "additionalProperties": False},

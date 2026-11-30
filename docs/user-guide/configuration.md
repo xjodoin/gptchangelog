@@ -19,7 +19,6 @@ Project configuration is stored in `.gptchangelog/config.ini`; global configurat
 [openai]
 provider = openai
 profile = balanced
-model = gpt-5.6-terra
 ```
 
 Supported providers are `openai` and `codex`. Unsupported or misspelled values are rejected.
@@ -28,8 +27,8 @@ Supported profiles are:
 
 | Profile | OpenAI model | Codex model |
 | --- | --- | --- |
-| `balanced` (default) | `gpt-5.6-terra` | `gpt-6.1-sol` |
-| `quality` | `gpt-5.6-sol` | `gpt-5.6-sol` |
+| `balanced` (default) | `gpt-6.2-sol` | `gpt-6.2-sol` |
+| `quality` | `gpt-6.2-astra` | `gpt-6.2-astra` |
 
 An explicit `--model` or `GPTCHANGELOG_MODEL` overrides the profile model.
 This selects the final changelog model. Commit messages are first processed by
@@ -66,7 +65,7 @@ Luna's reasoning effort, apply consistently; Codex authentication is retained.
 2. `GPTCHANGELOG_PROVIDER`, `GPTCHANGELOG_PROFILE`, and `GPTCHANGELOG_MODEL`
 3. project configuration
 4. global configuration
-5. Codex provider and the balanced profile (GPT-6.1 Sol for the release draft)
+5. Codex provider and the balanced profile (GPT-6.2 Sol for the release draft)
 
 When no provider is selected, Codex is used even if `OPENAI_API_KEY` is set. Select `openai` explicitly to use the API. Configuration files that omit `provider` also default to Codex.
 

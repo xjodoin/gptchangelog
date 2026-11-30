@@ -1,6 +1,9 @@
+import json
+
 import pytest
 
 from gptchangelog.enhanced_git_utils import EnhancedCommitAnalyzer
+from gptchangelog.enhanced_openai_utils import EnhancedChangelogGenerator
 
 
 @pytest.fixture
@@ -61,6 +64,37 @@ def test_natural_language_and_file_names_do_not_imply_breaking(analyzer, message
 )
 def test_explicit_conventional_breaking_markers_are_honored(analyzer, message):
     assert analyzer._detect_breaking_changes(message, []) is True
+
+
+def test_breaking_commit_bodies_reach_preprocessing(analyzer, monkeypatch):
+    messages = [
+        "feat!: change settings\n\nRun the migration before restarting.\n\n"
+        "BREAKING CHANGE: rename API_HOST to API_URL",
+        "update\n\nBREAKING-CHANGE: the old settings format is unsupported",
+    ]
+    with analyzer.repo.config_writer() as config:
+        config.set_value("user", "name", "Test")
+        config.set_value("user", "email", "test@example.invalid")
+    for message in messages:
+        analyzer.repo.index.commit(message)
+
+    commits = analyzer.get_enhanced_commits(None)
+    assert len(commits) == 2
+    assert all(commit.is_breaking for commit in commits)
+
+    def process(**kwargs):
+        records = json.loads(kwargs["prompt"].split("\n", 1)[1].rsplit("\n", 1)[0])
+        assert [record["message"] for record in records] == [
+            messages[1],
+            messages[0].removeprefix("feat!: "),
+        ]
+        assert all(record["category"] == "breaking" for record in records)
+        return {record["id"]: "Summarized migration details" for record in records}
+
+    monkeypatch.setattr(
+        "gptchangelog.openai_client.create_structured_response", process
+    )
+    EnhancedChangelogGenerator()._process_commits(commits)
 
 
 @pytest.mark.parametrize(

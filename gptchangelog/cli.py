@@ -57,17 +57,20 @@ class GenerationResult:
     repo_name: str
     repo_path: str
     changelog: str
-    next_version: str
+    next_version: Optional[str]
     from_ref: Optional[str]
     to_ref: str
-    provider: str
-    model: str
+    provider: Optional[str]
+    model: Optional[str]
     stats: Optional[Dict[str, Any]] = None
     validation: Optional[Dict[str, Any]] = None
     compare_url: Optional[str] = None
     contributors: Optional[List[str]] = None
     entries: Optional[List[Dict[str, Any]]] = None
     used_fallback: bool = False
+    commit_processing_model: Optional[str] = None
+    from_sha: Optional[str] = None
+    to_sha: Optional[str] = None
 
 
 def _console() -> Console:
@@ -162,8 +165,8 @@ def _resolve_repository(repo_value: str) -> tuple[git.Repo, Path]:
 def _resolve_output_path(repo_path: Path, output: str) -> Optional[Path]:
     if output == "-":
         return None
-    path = Path(output).expanduser()
-    return path.resolve() if path.is_absolute() else (repo_path / path).resolve()
+    path = repo_path / Path(output).expanduser()
+    return path.parent.resolve() / path.name
 
 
 def _validate_current_version(version: str) -> str:
@@ -302,8 +305,14 @@ def _edit_changelog(changelog: str, args: argparse.Namespace) -> str:
 
 def _artifact_payload(result: GenerationResult) -> Dict[str, Any]:
     return {
+        "status": "no_changes" if result.next_version is None else "generated",
         "repository": {"name": result.repo_name, "path": result.repo_path},
-        "range": {"from": result.from_ref, "to": result.to_ref},
+        "range": {
+            "from": result.from_ref,
+            "to": result.to_ref,
+            "from_sha": result.from_sha,
+            "to_sha": result.to_sha,
+        },
         "version": result.next_version,
         "changelog": result.changelog,
         "contributors": result.contributors or [],
@@ -323,6 +332,7 @@ def _artifact_payload(result: GenerationResult) -> Dict[str, Any]:
         },
         "provider": result.provider,
         "model": result.model,
+        "commit_processing_model": result.commit_processing_model,
     }
 
 
@@ -350,10 +360,10 @@ def _atomic_write_artifact(path: Path, content: str) -> None:
             suffix=".tmp",
             delete=False,
         ) as temporary:
+            temporary_name = temporary.name
             temporary.write(content)
             temporary.flush()
             os.fsync(temporary.fileno())
-            temporary_name = temporary.name
         os.replace(temporary_name, path)
         temporary_name = None
     except OSError as exc:
@@ -364,6 +374,28 @@ def _atomic_write_artifact(path: Path, content: str) -> None:
                 Path(temporary_name).unlink()
             except FileNotFoundError:
                 pass
+            except OSError:
+                logger.warning("Could not remove temporary artifact %s", temporary_name)
+
+
+def _output_json(
+    result: GenerationResult, output_path: Optional[Path], args: argparse.Namespace
+) -> int:
+    artifact = render_artifact(result, "json")
+    if args.dry_run or output_path is None:
+        sys.stdout.write(artifact)
+    elif args.check:
+        _diagnostic(
+            args, f"JSON artifact is valid; {output_path} was not modified.", "green"
+        )
+    else:
+        try:
+            _atomic_write_artifact(output_path, artifact)
+        except RuntimeError as exc:
+            _diagnostic(args, str(exc), "red")
+            return 1
+        _diagnostic(args, f"JSON artifact saved to {output_path}.", "green")
+    return 0
 
 
 def determine_ui_mode(
@@ -397,7 +429,7 @@ def determine_ui_mode(
 def display_result(
     result: GenerationResult, ui_mode: str, args: argparse.Namespace
 ) -> str:
-    if args.quiet:
+    if args.quiet or result.next_version is None:
         return "plain"
     if ui_mode == "textual":
         try:
@@ -460,8 +492,41 @@ def run_gptchangelog(args: argparse.Namespace) -> int:
         _diagnostic(args, f"Git analysis failed: {exc}", "red")
         return 1
 
+    output_value = args.output or ("-" if args.format == "json" else "CHANGELOG.md")
+    try:
+        output_path = (
+            None if args.dry_run else _resolve_output_path(repo_path, output_value)
+        )
+    except (OSError, RuntimeError) as exc:
+        _diagnostic(args, f"Could not resolve output path. {exc}", "red")
+        return 1
+    if output_path is not None and output_path.is_symlink():
+        _diagnostic(
+            args, f"Refusing to use symlink output target {output_path}.", "red"
+        )
+        return 1
+
     if not commits:
         _diagnostic(args, "No commits found in the selected release range.", "yellow")
+        if args.format == "json":
+            return _output_json(
+                GenerationResult(
+                    repo_name=get_repository_name(repo),
+                    repo_path=str(repo_path),
+                    changelog="",
+                    next_version=None,
+                    from_ref=release_range.from_ref,
+                    to_ref=release_range.to_ref,
+                    from_sha=release_range.from_sha,
+                    to_sha=release_range.to_sha,
+                    provider=None,
+                    model=None,
+                    stats=_prepare_stats(raw_stats),
+                    validation={"valid": True, "validation_errors": []},
+                ),
+                output_path,
+                args,
+            )
         return 0
 
     try:
@@ -532,6 +597,8 @@ def run_gptchangelog(args: argparse.Namespace) -> int:
         next_version=next_version,
         from_ref=release_range.from_ref,
         to_ref=release_range.to_ref,
+        from_sha=release_range.from_sha,
+        to_sha=release_range.to_sha,
         provider=provider_settings.provider,
         model=model,
         stats=_prepare_stats(raw_stats),
@@ -540,29 +607,16 @@ def run_gptchangelog(args: argparse.Namespace) -> int:
         contributors=contributors,
         entries=[entry.as_dict() for entry in generation.entries],
         used_fallback=generation.used_fallback,
+        commit_processing_model=(
+            None if generation.used_fallback else COMMIT_PROCESSING_MODEL
+        ),
     )
-    artifact = render_artifact(result, args.format)
-    output_value = args.output or ("-" if args.format == "json" else "CHANGELOG.md")
-    output_path = _resolve_output_path(repo_path, output_value)
-
-    if args.dry_run or output_path is None:
-        sys.stdout.write(artifact)
-        return 0
 
     if args.format == "json":
-        if not args.check:
-            try:
-                _atomic_write_artifact(output_path, artifact)
-            except RuntimeError as exc:
-                _diagnostic(args, str(exc), "red")
-                return 1
-            _diagnostic(args, f"JSON artifact saved to {output_path}.", "green")
-        else:
-            _diagnostic(
-                args,
-                f"JSON artifact is valid; {output_path} was not modified.",
-                "green",
-            )
+        return _output_json(result, output_path, args)
+
+    if args.dry_run or output_path is None:
+        sys.stdout.write(render_artifact(result, "markdown"))
         return 0
 
     try:

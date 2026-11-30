@@ -114,6 +114,57 @@ def test_automatic_baseline_ignores_newer_non_semver_tag(tmp_path):
     assert release_range.current_version == "v3.1.0"
 
 
+@pytest.mark.parametrize("variant", ["matching", "changed-tree", "divergent-parent"])
+def test_release_tag_on_separately_integrated_merge(tmp_path, variant):
+    repo = _repo_with_commit(tmp_path)
+    base = repo.head.commit
+    repo.create_tag("v1.0.0")
+    develop = repo.active_branch
+    (tmp_path / "feature.txt").write_text("new feature", encoding="utf-8")
+    repo.index.add(["feature.txt"])
+    feature_before_merge = repo.index.commit("feat: add unpublished feature")
+
+    repo.create_head("hotfix", base).checkout()
+    tracked = tmp_path / "tracked.txt"
+    tracked.write_text("hotfix", encoding="utf-8")
+    repo.index.add(["tracked.txt"])
+    hotfix = repo.index.commit("fix: ship hotfix")
+    develop.checkout()
+    repo.git.merge("--no-ff", "-m", "Integrate hotfix into develop", hotfix.hexsha)
+    feature_after_merge = repo.index.commit("fix: adjust unpublished feature")
+
+    tree = (
+        feature_after_merge.tree.hexsha
+        if variant == "changed-tree"
+        else hotfix.tree.hexsha
+    )
+    other_parent = base.hexsha
+    if variant == "divergent-parent":
+        other_parent = repo.git.commit_tree(
+            base.tree.hexsha, "-p", base.hexsha, "-m", "Release branch only history"
+        )
+    published = repo.git.commit_tree(
+        tree, "-p", other_parent, "-p", hotfix.hexsha, "-m", "Merge hotfix for release"
+    )
+    repo.create_tag("v1.0.1", published, message="Release hotfix")
+
+    release_range = resolve_release_range(repo)
+    if variant == "matching":
+        assert release_range.from_ref == release_range.current_version == "v1.0.1"
+        assert release_range.from_sha == hotfix.hexsha
+        assert resolve_release_range(repo, since="v1.0.1") == release_range
+        commits, _ = get_enhanced_commit_data("v1.0.1", repo_path=str(tmp_path))
+        assert [commit.hash for commit in commits] == [
+            feature_after_merge.hexsha[:8],
+            feature_before_merge.hexsha[:8],
+        ]
+    else:
+        assert release_range.from_ref == "v1.0.0"
+        assert release_range.from_sha == base.hexsha
+        with pytest.raises(ValueError, match="is not an ancestor"):
+            resolve_release_range(repo, since="v1.0.1")
+
+
 @pytest.mark.parametrize("enhanced", [False, True])
 def test_invalid_git_refs_propagate(tmp_path, enhanced):
     _repo_with_commit(tmp_path)
@@ -270,7 +321,7 @@ def test_structured_generation_processes_commits_then_localizes_release(
     assert len(calls) == 2
     assert "BEGIN_UNTRUSTED_COMMIT_DATA" in calls[1]["prompt"]
     assert calls[0]["model"] == "gpt-6-luna"
-    assert calls[1]["model"] == "gpt-5.6-terra"
+    assert calls[1]["model"] == "gpt-6.2-sol"
     assert validate_changelog(changelog, version, language) == []
 
 

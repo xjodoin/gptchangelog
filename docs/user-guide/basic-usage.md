@@ -11,7 +11,12 @@ description: Generate, preview, validate, and write changelogs safely.
 gptchangelog generate
 ```
 
-Without `--since`, GPTChangelog finds the newest tag reachable from `--to`. In a repository without tags it includes the root commit and uses `0.0.0` as the version baseline.
+Without `--since`, GPTChangelog starts at the nearest reachable release tag.
+It can also use a newer tag on a separate release merge if a reachable parent
+has the tagged tree and contains the other parents' histories. The range excludes
+the hotfix's own history, so earlier development commits still appear if they
+were outside that release. Without a usable release tag, GPTChangelog includes
+the root commit and starts at `0.0.0`.
 
 ## Select a range
 
@@ -21,7 +26,9 @@ gptchangelog generate --since HEAD~20 --to HEAD
 gptchangelog generate --repo ../project --since v2.0.0
 ```
 
-Both references are resolved before any model request. Invalid or unreachable ranges fail with a nonzero exit code.
+Both references are resolved before any model request. A tag for an integrated
+release merge can be used explicitly. Invalid or divergent ranges fail with a
+nonzero exit code.
 
 ## Preview and pipe output
 
@@ -54,14 +61,14 @@ gptchangelog generate --force --current-version 1.4.0
 ## Models
 
 ```bash
-# Default GPT-5.6 Terra profile
+# Default GPT-6.2 Sol profile
 gptchangelog generate --profile balanced
 
-# GPT-5.6 Sol
+# GPT-6.2 Astra
 gptchangelog generate --profile quality
 
 # Explicit override
-gptchangelog generate --model gpt-5.6-sol
+gptchangelog generate --model gpt-6.2-astra
 ```
 
 ## Interface

@@ -49,7 +49,7 @@ def test_load_openai_config_resolves_quality_profile(tmp_path, monkeypatch):
     config = load_openai_config()
 
     assert config["profile"] == "quality"
-    assert config["model"] == "gpt-5.6-sol"
+    assert config["model"] == "gpt-6.2-astra"
 
 
 def test_load_openai_config_uses_explicit_project_root(tmp_path, monkeypatch):
@@ -65,7 +65,7 @@ def test_load_openai_config_uses_explicit_project_root(tmp_path, monkeypatch):
     config = load_openai_config(project_root=project_dir)
 
     assert config["provider"] == "codex"
-    assert config["model"] == "gpt-5.6-sol"
+    assert config["model"] == "gpt-6.2-astra"
 
 
 @pytest.mark.skipif(os.name != "posix", reason="POSIX permission bits required")
@@ -209,14 +209,14 @@ def test_init_config_prefers_environment_key_without_prompting(tmp_path, monkeyp
 
 
 def test_default_model_is_balanced_terra():
-    assert get_default_model("openai") == "gpt-5.6-terra"
+    assert get_default_model("openai") == "gpt-6.2-sol"
 
 
 def test_config_without_provider_defaults_to_codex(tmp_path):
     _write_project_config(tmp_path, ["[openai]", "profile = balanced"])
     config = load_openai_config(project_root=tmp_path)
     assert config["provider"] == "codex"
-    assert config["model"] == "gpt-6.1-sol"
+    assert config["model"] == "gpt-6.2-sol"
 
 
 def test_init_config_defaults_to_codex(tmp_path, monkeypatch):
@@ -227,4 +227,4 @@ def test_init_config_defaults_to_codex(tmp_path, monkeypatch):
     init_config()
     config = load_openai_config(project_root=tmp_path)
     assert config["provider"] == "codex"
-    assert config["model"] == "gpt-6.1-sol"
+    assert config["model"] == "gpt-6.2-sol"

@@ -23,8 +23,7 @@ GPTChangelog generates source-grounded release notes from Git history while keep
 ## Models
 
 GPT-6 Luna first processes commit messages using its default reasoning effort.
-The final changelog uses GPT-6.1 Sol with Codex's default `balanced` profile, or
-GPT-5.6 Terra with OpenAI's `balanced` profile. The `quality` profile uses GPT-5.6 Sol.
+Both providers use GPT-6.2 Sol for the default `balanced` profile and GPT-6.2 Astra for `quality`.
 
 ```bash
 gptchangelog generate --profile balanced
@@ -36,7 +35,7 @@ gptchangelog generate --profile quality
 ```bash
 pip install gptchangelog
 export OPENAI_API_KEY='...'
-gptchangelog generate
+gptchangelog generate --provider openai
 ```
 
 Or reuse a Codex login:

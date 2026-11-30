@@ -77,12 +77,12 @@ def test_schema_requires_an_assignment_property_for_every_source_id():
     assert assignments["additionalProperties"] is False
     assert assignments["required"] == ["feat001", "fix0001"]
     assert set(assignments["properties"]) == {"feat001", "fix0001"}
-    assert assignments["properties"]["feat001"]["properties"]["category"]["enum"] == [
-        "feat"
-    ]
-    assert assignments["properties"]["fix0001"]["properties"]["category"]["enum"] == [
-        "fix"
-    ]
+    assert assignments["properties"] == {
+        "feat001": {"$ref": "#/$defs/feat"},
+        "fix0001": {"$ref": "#/$defs/fix"},
+    }
+    assert schema["$defs"]["feat"]["properties"]["category"]["enum"] == ["feat"]
+    assert schema["$defs"]["fix"]["properties"]["category"]["enum"] == ["fix"]
     # Slots are required structurally, but unused slots may have empty strings.
     description_schema = schema["properties"]["topic_descriptions"]["properties"][
         "feat"
@@ -91,7 +91,7 @@ def test_schema_requires_an_assignment_property_for_every_source_id():
     assert "minLength" not in description_schema
 
 
-def test_schema_bounds_topic_slots_without_allowing_commit_omission():
+def test_schema_allows_separate_topics_for_unrelated_changes():
     commits = [
         _commit(f"feat{index:03d}", f"feat: capability {index}", "feat")
         for index in range(25)
@@ -99,10 +99,49 @@ def test_schema_bounds_topic_slots_without_allowing_commit_omission():
 
     schema = enhanced_openai_utils._release_schema(commits)
     assignments = schema["properties"]["assignments"]
-    topic_schema = assignments["properties"]["feat000"]["properties"]["topic"]
+    topic_schema = schema["$defs"]["feat"]["properties"]["topic"]
+    slots = [f"topic_{index}" for index in range(1, 26)]
+    descriptions = {
+        slot: f"Adds capability {index}" for index, slot in enumerate(slots)
+    }
+    assert topic_schema["enum"] == slots
+    assert assignments["required"] == [commit.hash for commit in commits]
+    assert all(
+        ref == {"$ref": "#/$defs/feat"} for ref in assignments["properties"].values()
+    )
 
-    assert len(assignments["required"]) == 25
-    assert topic_schema["enum"] == [f"topic_{index}" for index in range(1, 13)]
+    payload = _assignment_payload(
+        {
+            commit.hash: {"category": "feat", "topic": slot}
+            for commit, slot in zip(commits, slots)
+        },
+        {"feat": descriptions},
+    )
+    _, entries = enhanced_openai_utils._validated_payload(payload, commits)
+    assert [entry["commit_ids"] for entry in entries] == [
+        [commit.hash] for commit in commits
+    ]
+
+
+def test_schema_budget_fallback_preserves_all_commits(monkeypatch):
+    commits = [
+        _commit("feat001", "Add reports", "feat"),
+        _commit("feat002", "Add scheduling", "feat"),
+    ]
+    monkeypatch.setattr(enhanced_openai_utils, "MAX_STRUCTURED_ENUM_VALUES", 2)
+
+    def unexpected(**kwargs):
+        pytest.fail("An oversized schema should never reach the provider")
+
+    monkeypatch.setattr(openai_client, "create_structured_response", unexpected)
+    result = EnhancedChangelogGenerator().generate_enhanced_changelog_result(
+        commits, "1.3.0", {"current_date": "2026-11-30"}
+    )
+
+    assert result.used_fallback
+    assert [entry.commit_ids for entry in result.entries] == [
+        (commit.hash,) for commit in commits
+    ]
 
 
 def test_assignment_contract_rejects_terra_like_cross_category_output():
@@ -155,8 +194,10 @@ def test_assignments_group_same_category_topic_with_one_shared_description():
     assignments = _two_assignments()
     assignments["feat002"] = {"category": "feat", "topic": "topic_1"}
 
+    descriptions = _two_topic_descriptions()
+    descriptions["feat"]["topic_2"] = ""
     _summary, entries = enhanced_openai_utils._validated_payload(
-        _assignment_payload(assignments, _two_topic_descriptions()), commits
+        _assignment_payload(assignments, descriptions), commits
     )
 
     assert entries[0] == {
@@ -174,7 +215,7 @@ def _consolidated_docs_payload():
     ]
     payload = _assignment_payload(
         {commit.hash: {"category": "docs", "topic": "topic_1"} for commit in commits},
-        {"docs": {f"topic_{index}": "" for index in range(1, 7)}},
+        {"docs": {f"topic_{index}": "" for index in range(1, 12)}},
     )
     payload["topic_descriptions"]["docs"]["topic_1"] = "Updates the guides"
     return commits, payload

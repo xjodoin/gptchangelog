@@ -9,11 +9,10 @@ description: CI, JSON output, large ranges, validation, and troubleshooting.
 
 ```bash
 gptchangelog generate \
+  --provider openai \
   --since "$PREVIOUS_TAG" \
   --to "$GITHUB_SHA" \
-  --output release.md \
-  --ui plain \
-  --quiet
+  --dry-run --format json > release.json
 ```
 
 Supply `OPENAI_API_KEY` through the CI environment. Creating a `.env` file does not export the variable and is not required by GPTChangelog.
@@ -26,11 +25,12 @@ jq -r '.changelog' release.json > release.md
 jq -r '.version' release.json
 ```
 
-The JSON object includes repository and range metadata, version, changelog,
-contributors, statistics, validation results, provider, model, and a
+The JSON object includes repository metadata, range labels and commit SHAs, version, changelog,
+contributors, statistics, validation results, both model IDs, and a
 `provenance` object. Provenance contains normalized entries with source commit
 IDs, source and covered commit counts, and whether deterministic large-input
-fallback was used.
+fallback was used. An empty or fully filtered range returns `status: no_changes`,
+a null version, and zero commit counts without contacting a provider.
 
 ```bash
 jq '.provenance | {source_commit_count, covered_commit_count, entries}' release.json
@@ -56,10 +56,9 @@ Validation checks:
 
 ## Large ranges
 
-GPTChangelog bounds source data before model use. If the structured input exceeds
-the current 100,000-character safety limit, it emits a validated deterministic
-entry for each analyzed commit instead of sending a partial history to the
-model. Prefer explicit release ranges for more useful AI summaries.
+GPTChangelog emits deterministic entries for the full analyzed range when the
+prompt exceeds 100,000 characters or the response schema exceeds the provider's
+1,000-value enum limit. Prefer explicit release ranges for more useful AI summaries.
 
 ```bash
 gptchangelog generate --since v3.0.0 --to v3.1.0

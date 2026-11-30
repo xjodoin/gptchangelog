@@ -65,13 +65,13 @@ Generate JSON for automation:
 gptchangelog generate --dry-run --format json > release.json
 ```
 
-Use the higher-quality GPT-5.6 Sol profile:
+Use the higher-quality GPT-6.2 Astra profile:
 
 ```bash
 gptchangelog generate --profile quality
 ```
 
-The default balanced profile uses GPT-5.6 Terra.
+The default balanced profile uses GPT-6.2 Sol.
 
 ## Next steps
 

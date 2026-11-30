@@ -1,0 +1,59 @@
+name: Check GPTChangelog
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install uv
+      - run: uv sync --locked
+      - name: Test and lint
+        run: |
+          bash -n release.sh deploy.sh
+          uv run --no-sync pytest -q
+          uv run --no-sync black --check gptchangelog scripts tests
+          uv run --no-sync isort --check-only gptchangelog scripts tests
+          uv run --no-sync mypy --check-untyped-defs gptchangelog scripts
+          uv run --no-sync mkdocs build --strict
+      - name: Validate distributions and release tag
+        env:
+          DIST_DIR: ${{ runner.temp }}/gptchangelog-dist
+        run: |
+          uv build --out-dir "$DIST_DIR"
+          uv run --no-sync twine check --strict "$DIST_DIR"/*
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            tag="$GITHUB_REF_NAME"
+          else
+            tag="v$(uv run --no-sync python -c 'from gptchangelog import __version__; print(__version__)')"
+          fi
+          uv run --no-sync python scripts/release_metadata.py check-dist "$DIST_DIR" "$tag"
+      - name: Exercise the installed CLI offline
+        env:
+          DIST_DIR: ${{ runner.temp }}/gptchangelog-dist
+        run: |
+          smoke_dir=$(mktemp -d)
+          uv venv --python 3.12 "$smoke_dir/venv"
+          uv pip install --python "$smoke_dir/venv/bin/python" "$DIST_DIR"/*.whl
+          git init "$smoke_dir/repo"
+          git -C "$smoke_dir/repo" -c user.name=CI -c user.email=ci@example.invalid \
+            commit --allow-empty -m 'feat: add export'
+          git -C "$smoke_dir/repo" tag v1.0.0
+          "$smoke_dir/venv/bin/gptchangelog" generate --repo "$smoke_dir/repo" \
+            --provider openai --since v1.0.0 --to HEAD --dry-run --format json \
+            > "$smoke_dir/release.json"
+          jq -e '.status == "no_changes" and .version == null and .validation.valid' \
+            "$smoke_dir/release.json"

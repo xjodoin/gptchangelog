@@ -30,7 +30,7 @@ def _fake_generation(monkeypatch):
         lambda args, repo_path: (
             ProviderSettings(provider="codex"),
             "balanced",
-            "gpt-5.6-terra",
+            "gpt-6.2-sol",
         ),
     )
     monkeypatch.setattr(
@@ -107,7 +107,7 @@ def test_contributors_keep_distinct_names_and_ignore_empty_values():
 
 
 def test_json_dry_run_keeps_stdout_machine_readable(tmp_path, monkeypatch, capsys):
-    _repository(tmp_path)
+    repo = _repository(tmp_path)
     _fake_generation(monkeypatch)
 
     result = cli.app(
@@ -126,9 +126,16 @@ def test_json_dry_run_keeps_stdout_machine_readable(tmp_path, monkeypatch, capsy
     captured = capsys.readouterr()
     payload = json.loads(captured.out)
     assert result == 0
+    assert payload["status"] == "generated"
     assert payload["version"] == "0.1.0"
-    assert payload["model"] == "gpt-5.6-terra"
-    assert payload["range"] == {"from": None, "to": "HEAD"}
+    assert payload["model"] == "gpt-6.2-sol"
+    assert payload["commit_processing_model"] == "gpt-6-luna"
+    assert payload["range"] == {
+        "from": None,
+        "to": "HEAD",
+        "from_sha": None,
+        "to_sha": repo.head.commit.hexsha,
+    }
     assert payload["validation"]["valid"] is True
     assert payload["provenance"] == {
         "covered_commit_count": 1,
@@ -143,10 +150,54 @@ def test_json_dry_run_keeps_stdout_machine_readable(tmp_path, monkeypatch, capsy
         "used_fallback": False,
     }
     assert "Processing 1 commits with codex/gpt-6-luna" in captured.err
-    assert "then generating the changelog with codex/gpt-5.6-terra" in " ".join(
+    assert "then generating the changelog with codex/gpt-6.2-sol" in " ".join(
         captured.err.split()
     )
     assert not (tmp_path / "CHANGELOG.md").exists()
+
+
+@pytest.mark.parametrize("write_file", [False, True])
+def test_json_no_changes_returns_an_artifact_without_auth(
+    tmp_path, monkeypatch, capsys, write_file
+):
+    repo = _repository(tmp_path)
+    repo.create_tag("v1.0.0")
+
+    def unexpected(*args, **kwargs):
+        raise AssertionError("An empty range does not require a model.")
+
+    monkeypatch.setattr(cli, "resolve_provider_configuration", unexpected)
+    args = ["generate", "--repo", str(tmp_path), "--format", "json"]
+    output = tmp_path / "release.json"
+    if write_file:
+        args += ["--output", output.name]
+
+    assert cli.app(args) == 0
+    captured = capsys.readouterr()
+    payload = json.loads(output.read_text() if write_file else captured.out)
+    assert payload["status"] == "no_changes"
+    assert payload["version"] is None
+    assert payload["model"] is None
+    assert payload["changelog"] == ""
+    assert payload["validation"]["valid"] is True
+    assert payload["provenance"]["source_commit_count"] == 0
+    assert payload["provenance"]["covered_commit_count"] == 0
+
+
+@pytest.mark.parametrize("output_format", ["markdown", "json"])
+@pytest.mark.parametrize("mode", [[], ["--check"]])
+def test_cli_rejects_symlinks_before_generation(tmp_path, capsys, output_format, mode):
+    _repository(tmp_path)
+    actual = tmp_path / "original.md"
+    actual.write_text("# Changelog\n")
+    target = tmp_path / "linked.md"
+    target.symlink_to(actual)
+
+    args = ["generate", "--repo", str(tmp_path), "--format", output_format]
+    assert cli.app(args + ["--output", target.name, *mode]) == 1
+    assert "symlink output target" in capsys.readouterr().err
+    assert target.is_symlink()
+    assert actual.read_text() == "# Changelog\n"
 
 
 def test_generation_uses_canonical_contributors(tmp_path, monkeypatch, capsys):
@@ -269,7 +320,7 @@ def test_provider_override_does_not_reuse_other_provider_model(tmp_path, monkeyp
 
     assert settings.provider == "openai"
     assert profile == "balanced"
-    assert model == "gpt-5.6-terra"
+    assert model == "gpt-6.2-sol"
 
 
 def test_cli_profile_overrides_config_model(tmp_path, monkeypatch):
@@ -291,7 +342,7 @@ def test_cli_profile_overrides_config_model(tmp_path, monkeypatch):
     _settings, profile, model = cli.resolve_provider_configuration(args, tmp_path)
 
     assert profile == "balanced"
-    assert model == "gpt-5.6-terra"
+    assert model == "gpt-6.2-sol"
 
 
 def test_app_does_not_mutate_process_arguments(monkeypatch):
@@ -327,4 +378,4 @@ def test_default_provider_is_codex_unless_selected(
 
     assert settings.provider == (config_provider or "codex")
     assert profile == "balanced"
-    assert model == ("gpt-5.6-terra" if config_provider == "openai" else "gpt-6.1-sol")
+    assert model == "gpt-6.2-sol"
