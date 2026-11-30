@@ -4,6 +4,24 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [v0.11.0] - 2026-11-30
+
+GPTChangelog now checks for updates and builds release notes from validated commit assignments.
+
+### ✨ Features
+
+- Check PyPI with `gptchangelog check-update`. Successful interactive runs check once a day and show how to upgrade when a compatible release is available.
+- Process commit messages with GPT-6 Luna and draft the changelog with GPT-6.2 Sol or GPT-6.2 Astra through OpenAI or Codex.
+- Include the resolved Git range and per-entry commit provenance in JSON output.
+
+### 🐛 Bug Fixes
+
+- Use integrated hotfix tags as release baselines while retaining development commits outside the published hotfix.
+- Preserve commit bodies and breaking-change instructions and give distinct changes their own release-note topics.
+- Return valid JSON for empty ranges, reject symlink output targets, and verify package metadata against the release tag before pushing.
+
+[Compare changes](https://github.com/xjodoin/gptchangelog/compare/v0.10.1...v0.11.0)
+
 ## [v0.10.1] - 2025-10-01
 
 [Compare changes](https://github.com/xjodoin/gptchangelog/compare/v0.10.0...v0.10.1)

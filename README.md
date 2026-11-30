@@ -15,17 +15,23 @@ GPTChangelog keeps release mechanics deterministic: Git ranges are validated loc
 - Atomic, monotonic, duplicate-safe updates that preserve an `[Unreleased]` section
 - OpenAI API-key and Codex login providers
 - Optional Textual review UI
+- Update notices for interactive installations
 
 ## Requirements and installation
 
-GPTChangelog requires Python 3.12 or newer and a Git repository.
+GPTChangelog requires Python 3.12 or newer and Git. Use `uv tool` for an
+isolated CLI installation.
 
 ```bash
-pip install gptchangelog
+uv tool install gptchangelog
+gptchangelog --version
 
 # Include the optional terminal UI
-pip install 'gptchangelog[tui]'
+uv tool install 'gptchangelog[tui]'
 ```
+
+You can also install it with `pipx install gptchangelog` or
+`python -m pip install gptchangelog` in an activated virtual environment.
 
 You can also run it without a persistent installation:
 
@@ -35,6 +41,22 @@ uvx gptchangelog --help
 # Run this checkout
 uvx --from . gptchangelog --help
 ```
+
+## Updates
+
+Successful interactive generation checks PyPI at most once every 24 hours.
+A notice goes to stderr when a newer stable release is compatible with the
+current interpreter. The check stays silent in CI, previews, JSON output,
+quiet mode, and noninteractive sessions. Set `GPTCHANGELOG_NO_UPDATE_CHECK=1`
+to disable automatic checks.
+
+```bash
+gptchangelog check-update
+uv tool upgrade gptchangelog
+```
+
+`check-update` checks PyPI immediately. Use the upgrade command for your
+installation method. [Installation and upgrades](docs/user-guide/installation.md#update)
 
 ## Authentication
 

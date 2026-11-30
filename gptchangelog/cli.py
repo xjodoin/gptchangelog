@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, TextIO
 
 import git
+from packaging.version import Version
 from rich.console import Console
 from rich.markdown import Markdown
 from rich.prompt import Confirm
@@ -41,6 +42,12 @@ from .openai_client import (
     normalize_profile,
     normalize_provider,
     resolve_model,
+)
+from .updates import (
+    UpdateCheckError,
+    automatic_update_notice,
+    latest_version,
+    update_message,
 )
 from .utils import (
     ChangelogError,
@@ -667,6 +674,35 @@ def _add_provider_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--max-retries", type=int, default=2)
 
 
+def _run_update_check() -> int:
+    installed = Version(get_package_version())
+    try:
+        latest = latest_version(timeout=5.0)
+    except UpdateCheckError as exc:
+        _console().print(str(exc), style="red", markup=False)
+        return 1
+    if latest > installed:
+        print(update_message(installed, latest))
+    elif latest == installed:
+        print(f"GPTChangelog {installed} is up to date.")
+    else:
+        print(
+            f"GPTChangelog {installed} is newer than the latest compatible PyPI release ({latest})."
+        )
+    return 0
+
+
+def _should_notify_updates(args: argparse.Namespace) -> bool:
+    return (
+        not (args.quiet or args.dry_run or args.check or args.output == "-")
+        and args.format == "markdown"
+        and not os.environ.get("CI")
+        and os.environ.get("GPTCHANGELOG_NO_UPDATE_CHECK", "").lower()
+        not in {"1", "true", "yes"}
+        and all(stream.isatty() for stream in (sys.stdin, sys.stdout, sys.stderr))
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Generate validated changelogs from Git history using AI"
@@ -678,6 +714,7 @@ def build_parser() -> argparse.ArgumentParser:
         version=f"gptchangelog {get_package_version()}",
     )
     subparsers = parser.add_subparsers(dest="command", help="Commands")
+    subparsers.add_parser("check-update", help="Check PyPI for a compatible update")
 
     config_parser = subparsers.add_parser("config", help="Manage configuration")
     config_subparsers = config_parser.add_subparsers(dest="config_command")
@@ -727,7 +764,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def _normalized_argv(argv: Optional[Sequence[str]]) -> List[str]:
     values = list(sys.argv[1:] if argv is None else argv)
-    commands = {"config", "generate"}
+    commands = {"check-update", "config", "generate"}
     if not values:
         return ["generate"]
     if values[0] not in commands and values[0] not in {
@@ -745,6 +782,8 @@ def app(argv: Optional[Sequence[str]] = None) -> int:
     logging.basicConfig(level=logging.DEBUG if debug else logging.WARNING)
     parser = build_parser()
     args = parser.parse_args(_normalized_argv(argv))
+    if args.command == "check-update":
+        return _run_update_check()
     if args.command == "config":
         if args.config_command == "show":
             show_config()
@@ -762,7 +801,12 @@ def app(argv: Optional[Sequence[str]] = None) -> int:
         config_parser.print_help()
         return 0
     if args.command == "generate":
-        return run_gptchangelog(args)
+        result = run_gptchangelog(args)
+        if result == 0 and _should_notify_updates(args):
+            notice = automatic_update_notice(get_package_version())
+            if notice:
+                _diagnostic(args, notice, "cyan")
+        return result
     parser.print_help()
     return 0
 

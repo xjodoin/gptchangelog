@@ -4,14 +4,30 @@
 
 Install Python 3.12 or newer. Install the [uv](https://docs.astral.sh/uv/) CLI if you plan to work with the project from source.
 
-For a normal installation:
+For an isolated command-line installation, use `uv tool`:
 
 ```sh
-pip install gptchangelog
+uv tool install gptchangelog
+gptchangelog --version
 
 # Optional Textual interface
-pip install 'gptchangelog[tui]'
+uv tool install 'gptchangelog[tui]'
 ```
+
+You can also install with `pipx install gptchangelog` or `python -m pip install gptchangelog` inside an activated virtual environment.
+
+### Updates
+
+Run `gptchangelog check-update` for an immediate PyPI check. Interactive
+generation can show an update notice once a day. Set
+`GPTCHANGELOG_NO_UPDATE_CHECK=1` to turn off automatic checks.
+
+```sh
+uv tool upgrade gptchangelog
+```
+
+Use `pipx upgrade gptchangelog` or `python -m pip install --upgrade gptchangelog`
+if you installed with `pipx` or `pip`. [Installation guide](docs/user-guide/installation.md#update)
 
 ### Steps to Install
 
@@ -68,12 +84,10 @@ uvx --from . gptchangelog --help
 uv run pytest
 ```
 
-- **Uninstalling:**
-  
-  To uninstall the project, simply run:
+- Remove a `uv tool` installation with:
 
 ```sh
-uv pip uninstall gptchangelog
+uv tool uninstall gptchangelog
 ```
 
 ### Authentication

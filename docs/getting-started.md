@@ -10,10 +10,10 @@ GPTChangelog requires Python 3.12 or newer, Git history, and either an OpenAI AP
 ## Install
 
 ```bash
-pip install gptchangelog
+uv tool install gptchangelog
 
 # Optional terminal UI
-pip install 'gptchangelog[tui]'
+uv tool install 'gptchangelog[tui]'
 ```
 
 For a one-off run:

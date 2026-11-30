@@ -1,3 +1,12 @@
+## [v0.11.0] - 2026-11-30
+
+- Added PyPI update checks for local installations and the `gptchangelog check-update` command.
+- Uses GPT-6 Luna for commit processing and GPT-6.2 Sol or GPT-6.2 Astra for release drafts.
+- Preserves commit coverage when a hotfix is merged back into development and includes the resolved commit range in JSON.
+- Verifies release artifacts against the tag before publishing.
+
+[Full release notes](https://github.com/xjodoin/gptchangelog/blob/main/CHANGELOG.md#v0110---2026-11-30)
+
 ## [v0.8.0] - 2025-03-10
 
 ### ✨ Features

@@ -5,19 +5,7 @@ description: Install GPTChangelog and its optional terminal interface.
 
 # Installation
 
-GPTChangelog requires Python 3.12 or newer.
-
-## pip
-
-```bash
-pip install gptchangelog
-```
-
-The Textual interface is optional:
-
-```bash
-pip install 'gptchangelog[tui]'
-```
+GPTChangelog requires Python 3.12 or newer and Git.
 
 ## uv and uvx
 
@@ -25,8 +13,50 @@ pip install 'gptchangelog[tui]'
 uv tool install gptchangelog
 gptchangelog --version
 
-# Ephemeral execution
+# Optional Textual interface
+uv tool install 'gptchangelog[tui]'
+
+# Run once without a persistent installation
 uvx gptchangelog --help
+```
+
+If the installed command is unavailable on your `PATH`, run `uv tool update-shell`
+and open a new shell. Use `uv tool list` to see the installed version.
+
+## pipx or pip
+
+```bash
+pipx install gptchangelog
+
+# In an activated virtual environment
+python -m pip install gptchangelog
+```
+
+Use `'gptchangelog[tui]'` as the package requirement to include Textual.
+
+## Update
+
+Run `gptchangelog check-update` to compare the installed version with the latest
+compatible stable release on PyPI. The command works outside a Git repository
+and needs no provider login. An unavailable package index returns a nonzero
+exit code.
+
+Successful interactive generation performs the same check at most once every
+24 hours. Notices use stderr. Quiet, check, dry-run, JSON, stdout, and
+noninteractive invocations skip the automatic check, as do runs with `CI` set.
+Set `GPTCHANGELOG_NO_UPDATE_CHECK=1` to disable automatic checks. Network
+failures leave generation usable. Upgrade with the same tool you used to install.
+
+| Installation | Upgrade command |
+| --- | --- |
+| `uv tool install` | `uv tool upgrade gptchangelog` |
+| `pipx install` | `pipx upgrade gptchangelog` |
+| `pip` in a virtual environment | `python -m pip install --upgrade gptchangelog` |
+| One-off `uvx` | `uvx gptchangelog@latest --version` |
+| Editable checkout | `git pull --ff-only` followed by `uv sync --locked` |
+
+```bash
+gptchangelog --version
 ```
 
 ## Source checkout
