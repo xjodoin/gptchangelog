@@ -93,7 +93,7 @@
     <meta property="og:image:alt" content="GPTChangelog logo">
   
   <meta property="article:published_time" content="<span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="March 10, 2025 20:09:27 UTC">March 10, 2025</span>">
-  <meta property="article:modified_time" content="<span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 1, 2026 14:30:37 UTC">December 1, 2026</span>">
+  <meta property="article:modified_time" content="<span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 1, 2026 17:33:02 UTC">December 1, 2026</span>">
 
   
   <meta name="twitter:card" content="summary_large_image">
@@ -541,6 +541,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Update">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#older-python-in-a-uv-tool-environment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Older Python in a uv tool environment
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -952,6 +969,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Update">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#older-python-in-a-uv-tool-environment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Older Python in a uv tool environment
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1022,13 +1056,14 @@ and open a new shell. Use <code>uv tool list</code> to see the installed version
 compatible stable release on PyPI. The command works outside a Git repository
 and needs no provider login. An unavailable package index returns a nonzero
 exit code.</p>
-<p>Successful interactive generation performs the same check at most once every
+<p>Successful generation in a terminal checks for updates at most once every
 24 hours. When it finds a compatible update, the bare command and <code>--interactive</code>
 offer to install it with <code>uv tool</code>, <code>pipx</code>, or <code>pip</code> in a virtual environment.
 Press Enter to decline, or confirm to run the installer and verify the version.
-Other installations get manual instructions. Notices and installer output use stderr.</p>
-<p>Quiet, check, dry-run, JSON, stdout, and noninteractive invocations skip the
-automatic check, as do runs with <code>CI</code> set. Set <code>GPTCHANGELOG_NO_UPDATE_CHECK=1</code>
+Other installations and prompt-free terminal runs get manual instructions.
+Notices and installer output use stderr.</p>
+<p>Quiet, check, dry-run, JSON, and <code>--output -</code> invocations skip the automatic
+check. Runs with redirected streams or <code>CI</code> set also skip it. Set <code>GPTCHANGELOG_NO_UPDATE_CHECK=1</code>
 to disable it. A failed update check leaves generation usable.</p>
 <table>
 <thead>
@@ -1062,15 +1097,20 @@ to disable it. A failed update check leaves generation usable.</p>
 </table>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>gptchangelog<span class="w"> </span>--version
 </code></pre></div>
+<h3 id="older-python-in-a-uv-tool-environment">Older Python in a uv tool environment<a class="headerlink" href="#older-python-in-a-uv-tool-environment" title="Permanent link">&para;</a></h3>
+<p>If <code>uv tool upgrade</code> leaves GPTChangelog on an older version, its tool environment may still use Python 3.11. Rebuild it with Python 3.12 and verify the installed version.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>uv<span class="w"> </span>tool<span class="w"> </span>upgrade<span class="w"> </span>--python<span class="w"> </span><span class="m">3</span>.12<span class="w"> </span>gptchangelog
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>gptchangelog<span class="w"> </span>--version
+</code></pre></div>
 <h2 id="source-checkout">Source checkout<a class="headerlink" href="#source-checkout" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/xjodoin/gptchangelog.git
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="nb">cd</span><span class="w"> </span>gptchangelog
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>uv<span class="w"> </span>sync<span class="w"> </span>--dev<span class="w"> </span>--extra<span class="w"> </span>docs<span class="w"> </span>--extra<span class="w"> </span>release<span class="w"> </span>--extra<span class="w"> </span>tui
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>uv<span class="w"> </span>run<span class="w"> </span>pytest
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/xjodoin/gptchangelog.git
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="nb">cd</span><span class="w"> </span>gptchangelog
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>uv<span class="w"> </span>sync<span class="w"> </span>--dev<span class="w"> </span>--extra<span class="w"> </span>docs<span class="w"> </span>--extra<span class="w"> </span>release<span class="w"> </span>--extra<span class="w"> </span>tui
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>uv<span class="w"> </span>run<span class="w"> </span>pytest
 </code></pre></div>
 <h2 id="verify">Verify<a class="headerlink" href="#verify" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>gptchangelog<span class="w"> </span>--version
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>gptchangelog<span class="w"> </span>config<span class="w"> </span>validate
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>gptchangelog<span class="w"> </span>--version
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>gptchangelog<span class="w"> </span>config<span class="w"> </span>validate
 </code></pre></div>
 <p>Configuration validation reports the selected provider, profile, model, and whether the required authentication is available. It does not generate a changelog.</p>
 
@@ -1095,7 +1135,7 @@ to disable it. A failed update check leaves generation usable.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 1, 2026 14:30:37 UTC">December 1, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 1, 2026 17:33:02 UTC">December 1, 2026</span>
   </span>
 
     

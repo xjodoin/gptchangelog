@@ -93,7 +93,7 @@
     <meta property="og:image:alt" content="GPTChangelog logo">
   
   <meta property="article:published_time" content="<span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="March 10, 2025 20:09:27 UTC">March 10, 2025</span>">
-  <meta property="article:modified_time" content="<span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 30, 2026 17:44:00 UTC">November 30, 2026</span>">
+  <meta property="article:modified_time" content="<span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 1, 2026 17:33:02 UTC">December 1, 2026</span>">
 
   
   <meta name="twitter:card" content="summary_large_image">
@@ -436,6 +436,17 @@
     <span class="md-ellipsis">
       
         Generate
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#preview-and-automate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Preview and automate
       
     </span>
   </a>
@@ -944,6 +955,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#preview-and-automate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Preview and automate
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#next-steps" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -986,33 +1008,31 @@
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>uvx<span class="w"> </span>gptchangelog<span class="w"> </span>--help
 </code></pre></div>
 <h2 id="authenticate">Authenticate<a class="headerlink" href="#authenticate" title="Permanent link">&para;</a></h2>
-<p>OpenAI API:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">OPENAI_API_KEY</span><span class="o">=</span><span class="s1">'...'</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>gptchangelog<span class="w"> </span>config<span class="w"> </span>init
+<p>Codex is the default provider. Run <code>codex login</code> to use your Codex subscription.</p>
+<p>To use the OpenAI API, select the provider and export your key in the same shell.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">GPTCHANGELOG_PROVIDER</span><span class="o">=</span>openai
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="nb">export</span><span class="w"> </span><span class="nv">OPENAI_API_KEY</span><span class="o">=</span><span class="s1">'...'</span>
 </code></pre></div>
-<p>Codex subscription:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>codex<span class="w"> </span>login
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>gptchangelog<span class="w"> </span>config<span class="w"> </span>init
-</code></pre></div>
-<p>GPTChangelog does not need to copy Codex tokens or read them directly. Check the resolved configuration with <code>gptchangelog config validate</code>.</p>
+<p>From your Git repository, run <code>gptchangelog config validate</code> to confirm the provider and model. See <a href="../user-guide/configuration/">Configuration</a> to save a provider preference.</p>
 <h2 id="generate">Generate<a class="headerlink" href="#generate" title="Permanent link">&para;</a></h2>
-<p>From a tagged repository:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>gptchangelog<span class="w"> </span>generate
+<p>Run the bare command from your Git repository in a terminal.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>gptchangelog
 </code></pre></div>
-<p>GPTChangelog validates the Git range, calculates the next version locally,
-processes commit messages with GPT-6 Luna in batches, and requests one structured
-release-note draft from the selected model. It validates both stages and
-atomically inserts the rendered Markdown into <code>CHANGELOG.md</code>.</p>
+<ol>
+<li><strong>Follow progress.</strong> GPTChangelog reads Git history, then shows the active batch and elapsed time as GPT-6 Luna processes the commits. For 103 commits, the first batch reads <code>Processing batch 1/3 with gpt-6-luna (commits 1–40 of 103)</code>. Drafting and validation have their own progress messages.</li>
+<li><strong>Review the draft.</strong> GPTChangelog shows the generated release notes and offers to open your editor. It validates the result and saves it to <code>CHANGELOG.md</code>.</li>
+<li><strong>Choose Git actions.</strong> You can commit the changelog, create <code>release/&lt;version&gt;</code> at that commit, and push the branch to <code>origin</code>. Each step has a separate confirmation that defaults to no. <a href="../user-guide/basic-usage/#interface">Git actions</a></li>
+<li><strong>Install an update if offered.</strong> After a successful run, GPTChangelog can check PyPI. When it finds a compatible update for a supported installation, accepting the prompt runs the installer and verifies the new version. <a href="../user-guide/installation/#update">Update behavior</a></li>
+</ol>
+<h2 id="preview-and-automate">Preview and automate<a class="headerlink" href="#preview-and-automate" title="Permanent link">&para;</a></h2>
+<p>Use <code>gptchangelog generate --ui plain</code> for a prompt-free write. Add <code>--interactive</code> when you supply options and want draft review, for example <code>gptchangelog generate --profile quality --interactive</code>.</p>
 <p>Preview raw Markdown without modifying files:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>gptchangelog<span class="w"> </span>generate<span class="w"> </span>--dry-run<span class="w"> </span>&gt;<span class="w"> </span>release.md
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>gptchangelog<span class="w"> </span>generate<span class="w"> </span>--dry-run<span class="w"> </span>&gt;<span class="w"> </span>release.md
 </code></pre></div>
 <p>Generate JSON for automation:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>gptchangelog<span class="w"> </span>generate<span class="w"> </span>--dry-run<span class="w"> </span>--format<span class="w"> </span>json<span class="w"> </span>&gt;<span class="w"> </span>release.json
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>gptchangelog<span class="w"> </span>generate<span class="w"> </span>--dry-run<span class="w"> </span>--format<span class="w"> </span>json<span class="w"> </span>&gt;<span class="w"> </span>release.json
 </code></pre></div>
-<p>Use the higher-quality GPT-6.2 Astra profile:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>gptchangelog<span class="w"> </span>generate<span class="w"> </span>--profile<span class="w"> </span>quality
-</code></pre></div>
-<p>The default balanced profile uses GPT-6.2 Sol.</p>
+<p>The default balanced profile uses GPT-6.2 Sol. The quality profile uses GPT-6.2 Astra.</p>
 <h2 id="next-steps">Next steps<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../user-guide/basic-usage/">Basic usage</a></li>
@@ -1042,7 +1062,7 @@ atomically inserts the rendered Markdown into <code>CHANGELOG.md</code>.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 30, 2026 17:44:00 UTC">November 30, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 1, 2026 17:33:02 UTC">December 1, 2026</span>
   </span>
 
     
