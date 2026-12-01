@@ -32,23 +32,14 @@ gptchangelog generate --profile quality
 
 ## Quick start
 
-```bash
-pip install gptchangelog
-export OPENAI_API_KEY='...'
-gptchangelog generate --provider openai
-```
-
-Or reuse a Codex login:
+Install GPTChangelog, sign in to Codex, and run the bare command in your Git repository.
 
 ```bash
+uv tool install gptchangelog
 codex login
-gptchangelog generate --provider codex
+gptchangelog
 ```
 
-Preview without writing:
+Follow generation progress, review the draft in your terminal, and choose whether to commit the changelog, create a release branch, and push it.
 
-```bash
-gptchangelog generate --dry-run > release.md
-```
-
-Continue with [Getting Started](getting-started.md) or browse the [User Guide](user-guide/index.md).
+See [Getting Started](getting-started.md) for the full walkthrough and [OpenAI API setup](getting-started.md#authenticate) if you use an API key.

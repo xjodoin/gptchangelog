@@ -41,14 +41,15 @@ compatible stable release on PyPI. The command works outside a Git repository
 and needs no provider login. An unavailable package index returns a nonzero
 exit code.
 
-Successful interactive generation performs the same check at most once every
+Successful generation in a terminal checks for updates at most once every
 24 hours. When it finds a compatible update, the bare command and `--interactive`
 offer to install it with `uv tool`, `pipx`, or `pip` in a virtual environment.
 Press Enter to decline, or confirm to run the installer and verify the version.
-Other installations get manual instructions. Notices and installer output use stderr.
+Other installations and prompt-free terminal runs get manual instructions.
+Notices and installer output use stderr.
 
-Quiet, check, dry-run, JSON, stdout, and noninteractive invocations skip the
-automatic check, as do runs with `CI` set. Set `GPTCHANGELOG_NO_UPDATE_CHECK=1`
+Quiet, check, dry-run, JSON, and `--output -` invocations skip the automatic
+check. Runs with redirected streams or `CI` set also skip it. Set `GPTCHANGELOG_NO_UPDATE_CHECK=1`
 to disable it. A failed update check leaves generation usable.
 
 | Installation | Upgrade command |
@@ -60,6 +61,15 @@ to disable it. A failed update check leaves generation usable.
 | Editable checkout | `git pull --ff-only` followed by `uv sync --locked` |
 
 ```bash
+gptchangelog --version
+```
+
+### Older Python in a uv tool environment
+
+If `uv tool upgrade` leaves GPTChangelog on an older version, its tool environment may still use Python 3.11. Rebuild it with Python 3.12 and verify the installed version.
+
+```bash
+uv tool upgrade --python 3.12 gptchangelog
 gptchangelog --version
 ```
 

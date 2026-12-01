@@ -42,7 +42,7 @@ gptchangelog generate --output - > release.md
 gptchangelog generate --dry-run --format json | jq .version
 ```
 
-Only the requested artifact is written to stdout. Diagnostics use stderr.
+Progress and elapsed time for Git analysis, commit batches, drafting, and validation go to stderr. Stdout carries the requested Markdown or JSON artifact. Use `--quiet` to suppress progress and other diagnostics.
 
 ## Safe file updates
 
@@ -56,11 +56,19 @@ symlink targets, unresolved template placeholders, code fences, malformed
 headings, and unsupported source references. Existing `[Unreleased]` content is
 preserved. `--force` only replaces a matching existing release.
 
-Use `--force` only when intentionally replacing an existing version:
+To replace an existing entry, reuse the original Git range and preview the computed version.
 
 ```bash
-gptchangelog generate --force --current-version 1.4.0
+gptchangelog generate --since v1.3.0 --to v1.4.0 --dry-run --format json | jq -r .version
 ```
+
+If the preview returns the version you intend to replace, run the same range with `--force`.
+
+```bash
+gptchangelog generate --since v1.3.0 --to v1.4.0 --force
+```
+
+If the original command set `--current-version`, reuse that value too. It sets the starting version used to calculate the next version.
 
 ## Models
 

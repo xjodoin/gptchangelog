@@ -8,7 +8,7 @@ description: Safe local, CI, JSON, localization, and validation examples.
 ## Latest release
 
 ```bash
-gptchangelog generate
+gptchangelog
 ```
 
 ## Explicit release tags
@@ -33,10 +33,15 @@ gptchangelog generate --dry-run > release.md
 
 ## JSON for another tool
 
+In Bash with `jq` and an authenticated GitHub CLI, publish only when generation succeeds and returns a release version. An empty range returns `no_changes` and skips publication.
+
 ```bash
-gptchangelog generate --dry-run --format json > release.json
-gh release create "$(jq -r .version release.json)" \
-  --notes-file <(jq -r .changelog release.json)
+gptchangelog generate --dry-run --format json > release.json &&
+  if version=$(jq -er '
+    select(.status == "generated") | .version | strings | select(length > 0)
+  ' release.json); then
+    gh release create "$version" --notes-file <(jq -r .changelog release.json)
+  fi
 ```
 
 ## Another repository

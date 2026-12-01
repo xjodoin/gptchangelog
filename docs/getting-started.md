@@ -24,34 +24,33 @@ uvx gptchangelog --help
 
 ## Authenticate
 
-OpenAI API:
+Codex is the default provider. Run `codex login` to use your Codex subscription.
+
+To use the OpenAI API, select the provider and export your key in the same shell.
 
 ```bash
+export GPTCHANGELOG_PROVIDER=openai
 export OPENAI_API_KEY='...'
-gptchangelog config init
 ```
 
-Codex subscription:
-
-```bash
-codex login
-gptchangelog config init
-```
-
-GPTChangelog does not need to copy Codex tokens or read them directly. Check the resolved configuration with `gptchangelog config validate`.
+From your Git repository, run `gptchangelog config validate` to confirm the provider and model. See [Configuration](user-guide/configuration.md) to save a provider preference.
 
 ## Generate
 
-From a tagged repository:
+Run the bare command from your Git repository in a terminal.
 
 ```bash
-gptchangelog generate
+gptchangelog
 ```
 
-GPTChangelog validates the Git range, calculates the next version locally,
-processes commit messages with GPT-6 Luna in batches, and requests one structured
-release-note draft from the selected model. It validates both stages and
-atomically inserts the rendered Markdown into `CHANGELOG.md`.
+1. **Follow progress.** GPTChangelog reads Git history, then shows the active batch and elapsed time as GPT-6 Luna processes the commits. For 103 commits, the first batch reads `Processing batch 1/3 with gpt-6-luna (commits 1–40 of 103)`. Drafting and validation have their own progress messages.
+2. **Review the draft.** GPTChangelog shows the generated release notes and offers to open your editor. It validates the result and saves it to `CHANGELOG.md`.
+3. **Choose Git actions.** You can commit the changelog, create `release/<version>` at that commit, and push the branch to `origin`. Each step has a separate confirmation that defaults to no. [Git actions](user-guide/basic-usage.md#interface)
+4. **Install an update if offered.** After a successful run, GPTChangelog can check PyPI. When it finds a compatible update for a supported installation, accepting the prompt runs the installer and verifies the new version. [Update behavior](user-guide/installation.md#update)
+
+## Preview and automate
+
+Use `gptchangelog generate --ui plain` for a prompt-free write. Add `--interactive` when you supply options and want draft review, for example `gptchangelog generate --profile quality --interactive`.
 
 Preview raw Markdown without modifying files:
 
@@ -65,13 +64,7 @@ Generate JSON for automation:
 gptchangelog generate --dry-run --format json > release.json
 ```
 
-Use the higher-quality GPT-6.2 Astra profile:
-
-```bash
-gptchangelog generate --profile quality
-```
-
-The default balanced profile uses GPT-6.2 Sol.
+The default balanced profile uses GPT-6.2 Sol. The quality profile uses GPT-6.2 Astra.
 
 ## Next steps
 
