@@ -11,14 +11,27 @@ import shlex
 import subprocess
 import sys
 import tempfile
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, TextIO
+from time import monotonic
+from typing import (
+    Any,
+    Dict,
+    Iterable,
+    Iterator,
+    List,
+    Mapping,
+    Optional,
+    Sequence,
+    TextIO,
+)
 
 import git
 from packaging.version import Version
 from rich.console import Console
 from rich.markdown import Markdown
+from rich.progress import Progress, SpinnerColumn, TextColumn, TimeElapsedColumn
 from rich.prompt import Confirm
 from rich.text import Text
 
@@ -54,9 +67,12 @@ from .openai_client import (
 )
 from .updates import (
     UpdateCheckError,
-    automatic_update_notice,
+    UpgradeError,
+    automatic_update,
+    install_upgrade,
     latest_version,
     update_message,
+    upgrade_command,
 )
 from .utils import (
     ChangelogError,
@@ -98,6 +114,50 @@ def _diagnostic(args: argparse.Namespace, message: str, style: str = "") -> None
     if getattr(args, "quiet", False):
         return
     _console().print(message, style=style or None, markup=False)
+
+
+@contextmanager
+def _generation_step(args: argparse.Namespace, description: str) -> Iterator[None]:
+    if args.quiet:
+        yield
+        return
+
+    console = _console()
+    live = (
+        console.is_terminal
+        and not console.is_dumb_terminal
+        and not os.environ.get("CI")
+    )
+    started = monotonic()
+    try:
+        if live:
+            with Progress(
+                SpinnerColumn(),
+                TextColumn("{task.description}", markup=False),
+                TimeElapsedColumn(),
+                console=console,
+                transient=True,
+                redirect_stdout=False,
+                redirect_stderr=False,
+            ) as progress:
+                progress.add_task(description, total=None)
+                yield
+        else:
+            console.print(f"{description}…", markup=False)
+            yield
+    except (Exception, KeyboardInterrupt):
+        console.print(
+            f"{description} stopped after {monotonic() - started:.1f}s.",
+            style="red",
+            markup=False,
+        )
+        raise
+    else:
+        elapsed = monotonic() - started
+        message = (
+            f"✓ {description} · {elapsed:.1f}s" if live else f"Done in {elapsed:.1f}s."
+        )
+        console.print(message, style="green", markup=False)
 
 
 def _load_config(
@@ -569,16 +629,17 @@ def _offer_git_actions(
 
 def run_gptchangelog(args: argparse.Namespace) -> int:
     try:
-        repo, repo_path = _resolve_repository(args.repo)
-        release_range = resolve_release_range(repo, args.since, args.to)
-        current_version = _validate_current_version(
-            args.current_version or release_range.current_version
-        )
-        commits, raw_stats = get_enhanced_commit_data(
-            release_range.from_sha,
-            release_range.to_sha,
-            repo_path=str(repo_path),
-        )
+        with _generation_step(args, "Reading Git history"):
+            repo, repo_path = _resolve_repository(args.repo)
+            release_range = resolve_release_range(repo, args.since, args.to)
+            current_version = _validate_current_version(
+                args.current_version or release_range.current_version
+            )
+            commits, raw_stats = get_enhanced_commit_data(
+                release_range.from_sha,
+                release_range.to_sha,
+                repo_path=str(repo_path),
+            )
     except (ValueError, git.GitError, OSError) as exc:
         _diagnostic(args, f"Git analysis failed: {exc}", "red")
         return 1
@@ -650,9 +711,7 @@ def run_gptchangelog(args: argparse.Namespace) -> int:
 
     _diagnostic(
         args,
-        f"Processing {len(commits)} commits with {provider_settings.provider}/"
-        f"{COMMIT_PROCESSING_MODEL}, then generating the changelog "
-        f"with {provider_settings.provider}/{model} ({profile}).",
+        f"Selected {len(commits)} {'commit' if len(commits) == 1 else 'commits'} · {provider_settings.provider} ({profile})",
         "cyan",
     )
     try:
@@ -665,6 +724,7 @@ def run_gptchangelog(args: argparse.Namespace) -> int:
             language=args.language,
             extra_context=extra_context,
             template_root=str(repo_path),
+            progress=lambda description: _generation_step(args, description),
         )
         changelog = generation.changelog
         next_version = generation.version
@@ -815,6 +875,36 @@ def _should_notify_updates(args: argparse.Namespace) -> bool:
     )
 
 
+def _offer_update(args: argparse.Namespace) -> int:
+    installed = Version(get_package_version())
+    latest = automatic_update(installed)
+    if latest is None:
+        return 0
+
+    command = upgrade_command() if args.interactive else None
+    if command is None:
+        _diagnostic(args, update_message(installed, latest), "cyan")
+        return 0
+
+    try:
+        accepted = Confirm.ask(
+            f"Upgrade GPTChangelog from {installed} to {latest} now?",
+            console=_console(),
+            default=False,
+        )
+    except EOFError:
+        return 0
+    if not accepted:
+        return 0
+    try:
+        upgraded = install_upgrade(command, latest)
+    except UpgradeError as exc:
+        _diagnostic(args, str(exc), "red")
+        return 1
+    _diagnostic(args, f"GPTChangelog upgraded to {upgraded}.", "green")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Generate validated changelogs from Git history using AI",
@@ -923,9 +1013,7 @@ def app(argv: Optional[Sequence[str]] = None) -> int:
     if args.command == "generate":
         result = run_gptchangelog(args)
         if result == 0 and _should_notify_updates(args):
-            notice = automatic_update_notice(get_package_version())
-            if notice:
-                _diagnostic(args, notice, "cyan")
+            return _offer_update(args)
         return result
     parser.print_help()
     return 0

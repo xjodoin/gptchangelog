@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [v0.13.0] - 2026-12-01
+
+### ✨ Features
+
+- See live progress and elapsed time while reading Git history, processing commit batches, drafting release notes, and validating the result.
+- Approve an available update from the interactive CLI. GPTChangelog runs the installation's package manager and verifies the resulting version.
+
+[Compare changes](https://github.com/xjodoin/gptchangelog/compare/v0.12.0...v0.13.0)
+
 ## [v0.12.0] - 2026-11-30
 
 ### ✨ Features

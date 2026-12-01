@@ -1,5 +1,7 @@
 import io
 import json
+import re
+from types import SimpleNamespace
 
 import pytest
 from packaging.version import Version
@@ -37,7 +39,6 @@ def test_automatic_check_throttles_successes_and_failures(
     tmp_path, monkeypatch, offline
 ):
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
-    monkeypatch.setattr(updates, "upgrade_hint", lambda: "Upgrade via your installer.")
     calls = []
 
     def check(*, timeout):
@@ -47,12 +48,9 @@ def test_automatic_check_throttles_successes_and_failures(
         return Version("0.11.0")
 
     monkeypatch.setattr(updates, "latest_version", check)
-    notice = updates.automatic_update_notice("0.10.1")
-    if offline:
-        assert notice is None
-    else:
-        assert notice and "0.11.0 is available" in notice
-    assert updates.automatic_update_notice("0.10.1") is None
+    latest = updates.automatic_update(Version("0.10.1"))
+    assert latest == (None if offline else Version("0.11.0"))
+    assert updates.automatic_update(Version("0.10.1")) is None
     assert calls == [1.0]
 
 
@@ -76,6 +74,35 @@ def test_uv_tool_install_gets_uv_upgrade_hint(tmp_path, monkeypatch):
     monkeypatch.setattr(updates.sys, "prefix", str(tmp_path))
     monkeypatch.setattr(updates, "distribution", lambda name: InstalledPackage())
     assert "uv tool upgrade gptchangelog" in updates.upgrade_hint()
+
+
+@pytest.mark.parametrize("manager", ["pipx", "pip", "editable"])
+def test_upgrade_command_respects_installation_metadata(tmp_path, monkeypatch, manager):
+    prefix = tmp_path / "venvs" / "gptchangelog"
+    prefix.mkdir(parents=True)
+    monkeypatch.setattr(updates.sys, "prefix", str(prefix))
+    metadata = {"INSTALLER": "pip\n"}
+    if manager == "pipx":
+        (prefix / "pipx_metadata.json").touch()
+    elif manager == "editable":
+        metadata["direct_url.json"] = '{"dir_info": {"editable": true}}'
+    monkeypatch.setattr(
+        updates, "distribution", lambda name: SimpleNamespace(read_text=metadata.get)
+    )
+    if manager == "pipx":
+        assert updates.upgrade_command() == ("pipx", "upgrade", "gptchangelog")
+    elif manager == "pip":
+        assert updates.upgrade_command() == (
+            updates.sys.executable,
+            "-I",
+            "-m",
+            "pip",
+            "install",
+            "--upgrade",
+            "gptchangelog",
+        )
+    else:
+        assert updates.upgrade_command() is None
 
 
 @pytest.mark.parametrize(
@@ -106,10 +133,80 @@ def test_generate_only_notifies_on_interactive_markdown(
     for name in ("stdin", "stdout", "stderr"):
         monkeypatch.setattr(cli.sys, name, InputOutput())
     monkeypatch.setattr(cli, "run_gptchangelog", lambda args: 0)
-    monkeypatch.setattr(
-        cli, "automatic_update_notice", lambda installed: "Update available."
-    )
+    monkeypatch.setattr(cli, "automatic_update", lambda installed: Version("0.13.0"))
+    monkeypatch.setattr(cli, "update_message", lambda *args: "Update available.")
 
     assert cli.app(["generate", *flags]) == 0
     assert ("Update available." in cli.sys.stderr.getvalue()) == expected
     assert cli.sys.stdout.getvalue() == ""
+
+
+@pytest.mark.parametrize("accepted", [False, True])
+def test_bare_command_upgrades_only_after_confirmation(monkeypatch, accepted):
+    class Terminal(io.StringIO):
+        def isatty(self):
+            return True
+
+    for key in ("CI", "GPTCHANGELOG_NO_UPDATE_CHECK"):
+        monkeypatch.delenv(key, raising=False)
+    for name in ("stdin", "stdout", "stderr"):
+        monkeypatch.setattr(cli.sys, name, Terminal())
+    command = ("uv", "tool", "upgrade", "gptchangelog")
+    latest = Version("0.13.0")
+    events = []
+
+    def generate(args):
+        assert args.interactive
+        events.append("generated")
+        return 0
+
+    def prompt(message, *, console, default):
+        assert message == "Upgrade GPTChangelog from 0.12.0 to 0.13.0 now?"
+        assert default is False
+        events.append("asked")
+        return accepted
+
+    def install(args, offered):
+        assert args == command and offered == latest
+        events.append("upgraded")
+        return latest
+
+    monkeypatch.setattr(cli, "run_gptchangelog", generate)
+    monkeypatch.setattr(cli, "get_package_version", lambda: "0.12.0")
+    monkeypatch.setattr(cli, "automatic_update", lambda installed: latest)
+    monkeypatch.setattr(cli, "upgrade_command", lambda: command)
+    monkeypatch.setattr(cli.Confirm, "ask", staticmethod(prompt))
+    monkeypatch.setattr(cli, "install_upgrade", install)
+
+    assert cli.app([]) == 0
+    assert events == ["generated", "asked"] + (["upgraded"] if accepted else [])
+    diagnostics = re.sub(r"\x1b\[[0-9;]*m", "", cli.sys.stderr.getvalue())
+    assert ("upgraded to 0.13.0" in diagnostics) == accepted
+
+
+@pytest.mark.parametrize("installed", ["0.12.0", "0.13.0"])
+def test_installer_verifies_the_version_in_the_active_environment(
+    tmp_path, monkeypatch, installed
+):
+    prefix = tmp_path / "tools" / "gptchangelog"
+    monkeypatch.setattr(updates.sys, "prefix", str(prefix))
+    monkeypatch.setenv("UV_TOOL_DIR", str(tmp_path / "different-tools"))
+    calls = []
+
+    def run(command, **kwargs):
+        calls.append(command)
+        if len(calls) == 1:
+            assert kwargs["env"]["UV_TOOL_DIR"] == str(prefix.parent)
+        else:
+            assert command[:3] == [updates.sys.executable, "-I", "-c"]
+            assert kwargs["capture_output"] is True
+        return SimpleNamespace(stdout=installed + "\n")
+
+    command = ("uv", "tool", "upgrade", "gptchangelog")
+    monkeypatch.setattr(updates.subprocess, "run", run)
+    if installed == "0.12.0":
+        with pytest.raises(updates.UpgradeError, match="kept GPTChangelog at 0.12.0"):
+            updates.install_upgrade(command, Version("0.13.0"))
+    else:
+        assert updates.install_upgrade(command, Version("0.13.0")) == Version("0.13.0")
+    assert calls[0] == command and len(calls) == 2

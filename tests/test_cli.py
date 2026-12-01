@@ -106,9 +106,19 @@ def test_contributors_keep_distinct_names_and_ignore_empty_values():
     ) == ["Alice Jones", "Alice Stone"]
 
 
-def test_json_dry_run_keeps_stdout_machine_readable(tmp_path, monkeypatch, capsys):
+@pytest.mark.parametrize("quiet", [False, True])
+def test_json_dry_run_keeps_stdout_machine_readable(
+    tmp_path, monkeypatch, capsys, quiet
+):
     repo = _repository(tmp_path)
     _fake_generation(monkeypatch)
+    fake = cli.generate_enhanced_changelog_result
+
+    def generate(*args, progress, **kwargs):
+        with progress("Drafting release notes with gpt-6.2-sol"):
+            return fake(*args, **kwargs)
+
+    monkeypatch.setattr(cli, "generate_enhanced_changelog_result", generate)
 
     result = cli.app(
         [
@@ -121,6 +131,7 @@ def test_json_dry_run_keeps_stdout_machine_readable(tmp_path, monkeypatch, capsy
             "--ui",
             "plain",
         ]
+        + (["--quiet"] if quiet else [])
     )
 
     captured = capsys.readouterr()
@@ -149,10 +160,13 @@ def test_json_dry_run_keeps_stdout_machine_readable(tmp_path, monkeypatch, capsy
         "source_commit_count": 1,
         "used_fallback": False,
     }
-    assert "Processing 1 commits with codex/gpt-6-luna" in captured.err
-    assert "then generating the changelog with codex/gpt-6.2-sol" in " ".join(
-        captured.err.split()
-    )
+    if quiet:
+        assert captured.err == ""
+    else:
+        assert "Reading Git history" in captured.err
+        assert "Selected 1 commit" in captured.err
+        assert "Drafting release notes with gpt-6.2-sol" in captured.err
+        assert "Done in " in captured.err
     assert not (tmp_path / "CHANGELOG.md").exists()
 
 

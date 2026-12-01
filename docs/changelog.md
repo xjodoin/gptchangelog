@@ -1,3 +1,10 @@
+## [v0.13.0] - 2026-12-01
+
+- Shows progress and elapsed time for Git analysis, model batches, drafting, and validation.
+- Offers to install compatible updates during interactive runs and verifies the installed version afterward.
+
+[Full release notes](https://github.com/xjodoin/gptchangelog/blob/v0.13.0/CHANGELOG.md#v0130---2026-12-01)
+
 ## [v0.12.0] - 2026-11-30
 
 - Bare `gptchangelog` now starts an interactive draft review in a terminal.

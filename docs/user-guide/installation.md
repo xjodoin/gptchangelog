@@ -42,10 +42,14 @@ and needs no provider login. An unavailable package index returns a nonzero
 exit code.
 
 Successful interactive generation performs the same check at most once every
-24 hours. Notices use stderr. Quiet, check, dry-run, JSON, stdout, and
-noninteractive invocations skip the automatic check, as do runs with `CI` set.
-Set `GPTCHANGELOG_NO_UPDATE_CHECK=1` to disable automatic checks. Network
-failures leave generation usable. Upgrade with the same tool you used to install.
+24 hours. When it finds a compatible update, the bare command and `--interactive`
+offer to install it with `uv tool`, `pipx`, or `pip` in a virtual environment.
+Press Enter to decline, or confirm to run the installer and verify the version.
+Other installations get manual instructions. Notices and installer output use stderr.
+
+Quiet, check, dry-run, JSON, stdout, and noninteractive invocations skip the
+automatic check, as do runs with `CI` set. Set `GPTCHANGELOG_NO_UPDATE_CHECK=1`
+to disable it. A failed update check leaves generation usable.
 
 | Installation | Upgrade command |
 | --- | --- |

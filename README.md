@@ -45,10 +45,13 @@ uvx --from . gptchangelog --help
 ## Updates
 
 Successful interactive generation checks PyPI at most once every 24 hours.
-A notice goes to stderr when a newer stable release is compatible with the
-current interpreter. The check stays silent in CI, previews, JSON output,
-quiet mode, and noninteractive sessions. Set `GPTCHANGELOG_NO_UPDATE_CHECK=1`
-to disable automatic checks.
+When a compatible update is available, the bare command offers to install it
+with `uv tool`, `pipx`, or `pip` in a virtual environment. The prompt defaults
+to no. Confirm to run the installer and verify the installed version. Other
+installations get manual upgrade instructions.
+
+The check stays silent in CI, previews, JSON output, quiet mode, and
+noninteractive sessions. Set `GPTCHANGELOG_NO_UPDATE_CHECK=1` to disable it.
 
 ```bash
 gptchangelog check-update
@@ -152,7 +155,10 @@ across both stages.
 --ui auto|textual|plain      Select the review interface
 ```
 
-Diagnostics and progress go to stderr. Raw Markdown or JSON goes to stdout only when requested with `--dry-run` or `--output -`, so shell pipelines remain clean.
+Progress shows which commit batch or release step is running and how long it
+takes. Terminals show a live timer. Redirected logs show one start and finish
+message per step. Progress goes to stderr, so Markdown and JSON on stdout stay
+usable in pipelines. Use `--quiet` to hide progress.
 JSON also defaults to stdout when `--output` is omitted, preventing accidental
 replacement of `CHANGELOG.md` with a machine-readable artifact.
 

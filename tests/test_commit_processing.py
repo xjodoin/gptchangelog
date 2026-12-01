@@ -1,6 +1,7 @@
 """Regression tests for the Luna-to-Sol commit processing pipeline."""
 
 import json
+from contextlib import contextmanager
 from datetime import datetime, timezone
 
 import pytest
@@ -35,8 +36,18 @@ def test_167_commits_use_luna_batches_then_selected_model(monkeypatch, model):
     commits = [_commit(index) for index in range(167)]
     original_messages = [commit.message for commit in commits]
     calls = []
+    stages = []
+    active = []
+
+    @contextmanager
+    def progress(description):
+        stages.append(description)
+        active.append(description)
+        yield
+        active.pop()
 
     def respond(**kwargs):
+        assert len(active) == 1 and kwargs["model"] in active[0]
         calls.append(kwargs)
         schema = kwargs["json_schema"]
         if kwargs["model"] == "gpt-6-luna":
@@ -69,7 +80,9 @@ def test_167_commits_use_luna_batches_then_selected_model(monkeypatch, model):
         }
 
     monkeypatch.setattr(openai_client, "create_structured_response", respond)
-    result = EnhancedChangelogGenerator(model).generate_enhanced_changelog_result(
+    result = EnhancedChangelogGenerator(
+        model, progress=progress
+    ).generate_enhanced_changelog_result(
         commits, "2.0.0", {"current_date": "2026-10-15"}
     )
 
@@ -81,6 +94,16 @@ def test_167_commits_use_luna_batches_then_selected_model(monkeypatch, model):
         7,
     ]
     assert [call["model"] for call in calls] == ["gpt-6-luna"] * 5 + [model]
+    assert stages == [
+        "Processing batch 1/5 with gpt-6-luna (commits 1–40 of 167)",
+        "Processing batch 2/5 with gpt-6-luna (commits 41–80 of 167)",
+        "Processing batch 3/5 with gpt-6-luna (commits 81–120 of 167)",
+        "Processing batch 4/5 with gpt-6-luna (commits 121–160 of 167)",
+        "Processing batch 5/5 with gpt-6-luna (commits 161–167 of 167)",
+        f"Drafting release notes with {model}",
+        "Validating release notes",
+    ]
+    assert active == []
     prompt_data = json.loads(calls[-1]["prompt"].split("\n")[1])
     processed = [
         record
