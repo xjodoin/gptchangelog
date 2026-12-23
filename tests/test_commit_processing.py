@@ -105,6 +105,12 @@ def test_167_commits_use_luna_batches_then_selected_model(monkeypatch, model):
     ]
     assert active == []
     prompt_data = json.loads(calls[-1]["prompt"].split("\n")[1])
+    assert prompt_data["suggested_topic_counts"] == {"fix": 14}
+    assert prompt_data["topic_slot_limits"]["fix"] == 84
+    assert (
+        len(calls[-1]["json_schema"]["$defs"]["fix"]["properties"]["topic"]["enum"])
+        == 84
+    )
     processed = [
         record
         for records in prompt_data["category_partitions"].values()
@@ -200,3 +206,18 @@ def test_release_provider_failure_after_processing_is_propagated(monkeypatch):
             [_commit(0)], "1.0.1", {}
         )
     assert calls == ["gpt-6-luna", "gpt-6.2-sol"]
+
+
+def test_grouping_guidance_keeps_all_topics_available_for_unrelated_fixes():
+    generator = EnhancedChangelogGenerator()
+    commits = [
+        _commit(i)._replace(commit_type=kind, is_breaking=False)
+        for i, kind in enumerate(["fix"] * 100 + ["ci"] * 27 + ["feat"] * 30)
+    ]
+    data = json.loads(generator._model_prompt(commits, {}).splitlines()[1])
+    assert data["suggested_topic_counts"] == {"fix": 17, "ci": 5}
+    assert data["topic_slot_limits"]["fix"] == 100
+    assert data["topic_slot_limits"]["ci"] == 27
+
+    small = json.loads(generator._model_prompt(commits[:3], {}).splitlines()[1])
+    assert small["suggested_topic_counts"] == {}
