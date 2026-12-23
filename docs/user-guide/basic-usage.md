@@ -17,7 +17,9 @@ With redirected streams or `CI` set, the bare command uses prompt-free generatio
 
 Without `--since`, GPTChangelog starts at the nearest reachable release tag.
 It can also use a newer tag on a separate release merge if a reachable parent
-has the tagged tree and contains the other parents' histories. The range excludes
+has the tagged tree and includes all changes from the release. Any commits
+unique to the tagged history must be merges whose trees match one of their
+parents. The range excludes
 the hotfix's own history, so earlier development commits still appear if they
 were outside that release. Without a usable release tag, GPTChangelog includes
 the root commit and starts at `0.0.0`.

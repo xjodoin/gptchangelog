@@ -114,7 +114,16 @@ def test_automatic_baseline_ignores_newer_non_semver_tag(tmp_path):
     assert release_range.current_version == "v3.1.0"
 
 
-@pytest.mark.parametrize("variant", ["matching", "changed-tree", "divergent-parent"])
+@pytest.mark.parametrize(
+    "variant",
+    [
+        "matching",
+        "nested-merges",
+        "merge-resolution",
+        "changed-tree",
+        "divergent-parent",
+    ],
+)
 def test_release_tag_on_separately_integrated_merge(tmp_path, variant):
     repo = _repo_with_commit(tmp_path)
     base = repo.head.commit
@@ -143,13 +152,27 @@ def test_release_tag_on_separately_integrated_merge(tmp_path, variant):
         other_parent = repo.git.commit_tree(
             base.tree.hexsha, "-p", base.hexsha, "-m", "Release branch only history"
         )
+    if variant in {"nested-merges", "merge-resolution"}:
+        # Production has accumulated release merges. Develop received the
+        # same changes through the release branches, without those merges.
+        previous_tree = (
+            feature_before_merge.tree.hexsha
+            if variant == "merge-resolution"
+            else hotfix.tree.hexsha
+        )
+        other_parent = repo.git.commit_tree(
+            previous_tree, "-p", base.hexsha, "-p", hotfix.hexsha, "-m", "Prior release"
+        )
+        other_parent = repo.git.commit_tree(
+            hotfix.tree.hexsha, "-p", other_parent, "-p", hotfix.hexsha, "-m", "Sync"
+        )
     published = repo.git.commit_tree(
         tree, "-p", other_parent, "-p", hotfix.hexsha, "-m", "Merge hotfix for release"
     )
     repo.create_tag("v1.0.1", published, message="Release hotfix")
 
     release_range = resolve_release_range(repo)
-    if variant == "matching":
+    if variant in {"matching", "nested-merges"}:
         assert release_range.from_ref == release_range.current_version == "v1.0.1"
         assert release_range.from_sha == hotfix.hexsha
         assert resolve_release_range(repo, since="v1.0.1") == release_range
