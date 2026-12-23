@@ -93,7 +93,7 @@
     <meta property="og:image:alt" content="GPTChangelog logo">
   
   <meta property="article:published_time" content="<span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="March 10, 2025 20:09:27 UTC">March 10, 2025</span>">
-  <meta property="article:modified_time" content="<span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 1, 2026 17:33:02 UTC">December 1, 2026</span>">
+  <meta property="article:modified_time" content="<span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 23, 2026 16:55:46 UTC">December 23, 2026</span>">
 
   
   <meta name="twitter:card" content="summary_large_image">
@@ -1027,7 +1027,9 @@ the changelog. Use <code>gptchangelog generate --ui plain</code> to write it wit
 With redirected streams or <code>CI</code> set, the bare command uses prompt-free generation.</p>
 <p>Without <code>--since</code>, GPTChangelog starts at the nearest reachable release tag.
 It can also use a newer tag on a separate release merge if a reachable parent
-has the tagged tree and contains the other parents' histories. The range excludes
+has the tagged tree and includes all changes from the release. Any commits
+unique to the tagged history must be merges whose trees match one of their
+parents. The range excludes
 the hotfix's own history, so earlier development commits still appear if they
 were outside that release. Without a usable release tag, GPTChangelog includes
 the root commit and starts at <code>0.0.0</code>.</p>
@@ -1110,7 +1112,7 @@ Git prompts.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 1, 2026 17:33:02 UTC">December 1, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 23, 2026 16:55:46 UTC">December 23, 2026</span>
   </span>
 
     
