@@ -296,6 +296,22 @@ def test_release_is_prepended_to_headerless_release_history(tmp_path):
     assert result.content.endswith(original)
 
 
+def test_headerless_unreleased_notes_stay_above_new_release(tmp_path):
+    target = tmp_path / "CHANGELOG.md"
+    pending = "## [Unreleased]\n\n- Work in progress.\n\n"
+    previous = "## [1.1.0] - 2026-08-01\n\n- Previous release.\n"
+    target.write_text(pending + previous, encoding="utf-8")
+
+    preview = prepend_changelog_to_file(RELEASE, target, check=True)
+    assert target.read_text(encoding="utf-8") == pending + previous
+    assert preview.content == pending + RELEASE + "\n" + previous
+
+    prepend_changelog_to_file(RELEASE, target)
+    assert target.read_text(encoding="utf-8") == preview.content
+    with pytest.raises(DuplicateReleaseError):
+        prepend_changelog_to_file(RELEASE, target)
+
+
 def test_prompt_helpers_use_explicit_project_root(tmp_path, monkeypatch):
     project = tmp_path / "project"
     template_dir = project / ".gptchangelog" / "templates"
