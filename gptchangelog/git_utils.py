@@ -179,8 +179,15 @@ def _is_ancestor(repo: git.Repo, from_sha: str, to_sha: str) -> bool:
     return True
 
 
+def _is_tree_preserving_merge(commit: git.Commit) -> bool:
+    """A release branch can have its own merge commits but no unique changes."""
+    return len(commit.parents) >= 2 and any(
+        parent.tree == commit.tree for parent in commit.parents
+    )
+
+
 def _integrated_tag_parent(repo: git.Repo, tag_sha: str, to_sha: str) -> Optional[str]:
-    """Find a reachable parent with the tagged tree and all parent commits."""
+    """Find a reachable parent missing only tree-preserving release merges."""
     tagged = repo.commit(tag_sha)
     parents = tagged.parents
     if len(parents) < 2:
@@ -191,8 +198,8 @@ def _integrated_tag_parent(repo: git.Repo, tag_sha: str, to_sha: str) -> Optiona
             parent.tree == release_tree
             and _is_ancestor(repo, parent.hexsha, to_sha)
             and all(
-                other == parent or _is_ancestor(repo, other.hexsha, parent.hexsha)
-                for other in parents
+                _is_tree_preserving_merge(commit)
+                for commit in repo.iter_commits(f"{parent.hexsha}..{tag_sha}")
             )
         ):
             return parent.hexsha

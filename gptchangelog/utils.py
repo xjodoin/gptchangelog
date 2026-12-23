@@ -243,11 +243,14 @@ def _build_changelog_content(
 
     normalized_original = original.lstrip("\ufeff")
     first_line = normalized_original.splitlines()[0] if normalized_original else ""
-    headerless_release_history = _RELEASE_HEADER_RE.fullmatch(first_line) is not None
-    if not _CHANGELOG_HEADER_RE.match(original) and not headerless_release_history:
+    if not (
+        _CHANGELOG_HEADER_RE.match(original)
+        or _UNRELEASED_HEADER_RE.fullmatch(first_line)
+        or _RELEASE_HEADER_RE.fullmatch(first_line)
+    ):
         raise ChangelogValidationError(
-            "Existing changelog must start with a '# Changelog' header or a "
-            "canonical release heading."
+            "Existing changelog must start with '# Changelog', '## [Unreleased]' "
+            "or a canonical release heading."
         )
 
     matches = _release_matches(original, target_version)

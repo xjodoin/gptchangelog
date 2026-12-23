@@ -5,6 +5,7 @@ official ``codex`` executable. It never reads Codex credential files directly.
 """
 
 import json
+import math
 import os
 import re
 import subprocess
@@ -30,6 +31,8 @@ QUALITY_MODEL = "gpt-6.2-astra"
 OPENAI_DEFAULT_MODEL = BALANCED_MODEL
 CODEX_DEFAULT_MODEL = BALANCED_MODEL
 COMMIT_PROCESSING_MODEL = "gpt-6-luna"
+DEFAULT_TIMEOUT_SECONDS = 120.0
+CODEX_DRAFT_TIMEOUT_SECONDS = 600.0
 DEFAULT_MODEL_PROFILE: ModelProfile = "balanced"
 
 MODEL_PROFILES: Mapping[ProviderName, Mapping[ModelProfile, str]] = {
@@ -62,7 +65,7 @@ class StructuredResponseError(ProviderError):
 class ProviderSettings:
     provider: ProviderName
     api_key: Optional[str] = None
-    timeout_seconds: float = 120.0
+    timeout_seconds: Optional[float] = None
     max_retries: int = 2
     codex_executable: str = "codex"
 
@@ -81,8 +84,12 @@ def configure_provider(settings: ProviderSettings) -> None:
     """Set process-local provider settings used by generation helpers."""
 
     global _provider_settings
-    if settings.timeout_seconds <= 0:
-        raise ProviderConfigurationError("Provider timeout must be greater than zero.")
+    if settings.timeout_seconds is not None and (
+        not math.isfinite(settings.timeout_seconds) or settings.timeout_seconds <= 0
+    ):
+        raise ProviderConfigurationError(
+            "Provider timeout must be finite and greater than zero."
+        )
     if settings.max_retries < 0:
         raise ProviderConfigurationError("Provider max_retries cannot be negative.")
 
@@ -145,7 +152,7 @@ def resolve_model(
 @lru_cache(maxsize=8)
 def get_openai_client(
     api_key: Optional[str] = None,
-    timeout_seconds: float = 120.0,
+    timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
     max_retries: int = 2,
 ) -> OpenAI:
     kwargs: Dict[str, Any] = {
@@ -232,6 +239,8 @@ def create_structured_response(
     prompt: str,
     json_schema: Mapping[str, Any],
     reasoning: Optional[ReasoningEffort] = None,
+    *,
+    codex_default_timeout: float = DEFAULT_TIMEOUT_SECONDS,
 ) -> Dict[str, Any]:
     """Generate and decode a strict JSON object matching ``json_schema``."""
 
@@ -240,6 +249,8 @@ def create_structured_response(
 
     settings = get_provider_settings()
     if settings.provider == CODEX_PROVIDER:
+        if settings.timeout_seconds is None:
+            settings = replace(settings, timeout_seconds=codex_default_timeout)
         text = _create_codex_response(
             model=model,
             instructions=instructions,
@@ -287,7 +298,7 @@ def create_structured_response(
 def _openai_client_for(settings: ProviderSettings) -> OpenAI:
     return get_openai_client(
         settings.api_key,
-        settings.timeout_seconds,
+        settings.timeout_seconds or DEFAULT_TIMEOUT_SECONDS,
         settings.max_retries,
     )
 
@@ -372,6 +383,7 @@ def _codex_prompt(instructions: str, prompt: str, *, structured: bool) -> str:
 
 
 def _run_codex(command: Sequence[str], prompt: str, settings: ProviderSettings) -> None:
+    timeout = settings.timeout_seconds or DEFAULT_TIMEOUT_SECONDS
     attempts = settings.max_retries + 1
     last_error = "Codex execution failed."
 
@@ -382,7 +394,7 @@ def _run_codex(command: Sequence[str], prompt: str, settings: ProviderSettings) 
                 input=prompt,
                 capture_output=True,
                 text=True,
-                timeout=settings.timeout_seconds,
+                timeout=timeout,
                 check=False,
             )
         except FileNotFoundError as exc:
@@ -390,9 +402,13 @@ def _run_codex(command: Sequence[str], prompt: str, settings: ProviderSettings) 
                 f"Codex executable {settings.codex_executable!r} was not found. "
                 "Install Codex CLI and run `codex login`."
             ) from exc
-        except subprocess.TimeoutExpired:
-            last_error = f"Codex timed out after {settings.timeout_seconds:g} seconds."
-            transient = True
+        except subprocess.TimeoutExpired as exc:
+            # A local deadline kills the process. Replaying the same request
+            # from scratch with the same deadline can discard minutes of work.
+            raise ProviderError(
+                f"Codex timed out after {timeout:g} seconds. "
+                "Increase --timeout to allow more time per request."
+            ) from exc
         else:
             if completed.returncode == 0:
                 return

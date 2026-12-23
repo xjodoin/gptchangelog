@@ -51,9 +51,11 @@ from .git_utils import (
     validate_ref,
 )
 from .openai_client import (
+    CODEX_DRAFT_TIMEOUT_SECONDS,
     CODEX_PROVIDER,
     COMMIT_PROCESSING_MODEL,
     DEFAULT_MODEL_PROFILE,
+    DEFAULT_TIMEOUT_SECONDS,
     OPENAI_PROVIDER,
     ProviderConfigurationError,
     ProviderError,
@@ -842,7 +844,14 @@ def _add_provider_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--provider", choices=[OPENAI_PROVIDER, CODEX_PROVIDER])
     parser.add_argument("--profile", choices=["balanced", "quality"])
     parser.add_argument("--model", default=None)
-    parser.add_argument("--timeout", type=float, default=120.0)
+    parser.add_argument(
+        "--timeout",
+        type=float,
+        help=(
+            f"Seconds per request (default: {CODEX_DRAFT_TIMEOUT_SECONDS:g} for "
+            f"Codex release drafts, {DEFAULT_TIMEOUT_SECONDS:g} otherwise)"
+        ),
+    )
     parser.add_argument("--max-retries", type=int, default=2)
 
 
