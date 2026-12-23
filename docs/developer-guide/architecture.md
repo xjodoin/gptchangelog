@@ -57,10 +57,17 @@ retained. The selected release model then receives the processed messages.
 Commit data is delimited as untrusted source content in both stages. The final
 dynamic strict schema contains a summary, one
 required assignment property for every selected commit ID, and topic descriptions.
-Each category has one available slot per commit, so distinct changes can get
-separate entries. Its assignment schema fixes the category and allowed topics,
-and each commit in the category references that schema. Related commits can share
-one topic while retaining all their source IDs.
+The release model groups commits by outcome across all batches within a
+category. Each topic produces one sentence and retains its source IDs in JSON.
+For Bug Fixes and CI/CD sections with at least 24 commits, the prompt suggests
+roughly one topic per six commits. This is a writing guideline. The schema
+still allows a separate topic for every commit, so unrelated changes and
+required actions can remain distinct.
+
+Git analysis assigns non-breaking fixes with an explicit CI scope to CI/CD.
+It also recognizes fixes confined to pipeline files, CI scripts and their
+tests, allowing accompanying documentation. A change to application code
+alongside a workflow file stays in Bug Fixes unless explicitly scoped to CI.
 
 Both providers use GPT-6.2 Sol for the balanced profile and GPT-6.2 Astra for
 the quality profile. The OpenAI provider uses

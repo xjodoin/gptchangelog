@@ -214,6 +214,34 @@ class EnhancedCommitAnalyzer:
             )
         )
 
+    def _is_ci_fix(self, scope: Optional[str], files: List[str]) -> bool:
+        """Recognize explicit CI scope or changes confined to CI and its docs."""
+        if (scope or "").strip().lower() in {"ci", "ci/cd", "ci-cd", "cicd"}:
+            return True
+        paths = [
+            path.lower().replace("\\", "/")
+            for path in files
+            if not self._is_documentation_path(path)
+        ]
+        return bool(paths) and all(
+            path in {".gitlab-ci.yml", ".gitlab-ci.yaml", "jenkinsfile"}
+            or path.startswith(
+                (
+                    ".github/workflows/",
+                    ".github/actions/",
+                    ".gitlab/ci/",
+                    ".circleci/",
+                    ".ci/",
+                    "scripts/ci/",
+                    "scripts/ci_",
+                    "scripts/test_ci_",
+                    "test/ci/",
+                    "tests/ci/",
+                )
+            )
+            for path in paths
+        )
+
     def _infer_commit_type(self, message: str, files_changed: List[str]) -> str:
         """Infer commit type from message and file changes."""
         subject = self._strip_ci_prefix(message).split("\n", 1)[0].strip()
@@ -315,6 +343,13 @@ class EnhancedCommitAnalyzer:
         is_breaking = is_breaking_conv or self._detect_breaking_changes(
             message, files_changed
         )
+
+        if (
+            commit_type == "fix"
+            and not is_breaking
+            and self._is_ci_fix(scope, files_changed)
+        ):
+            commit_type = "ci"
 
         # Extract issue references
         issue_refs = self._extract_issue_references(message)

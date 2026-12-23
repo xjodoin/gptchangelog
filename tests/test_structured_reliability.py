@@ -91,15 +91,15 @@ def test_schema_requires_an_assignment_property_for_every_source_id():
     assert "minLength" not in description_schema
 
 
-def test_schema_allows_separate_topics_for_unrelated_changes():
+@pytest.mark.parametrize("category", ["feat", "fix", "ci"])
+def test_schema_allows_separate_topics_for_unrelated_changes(category):
     commits = [
-        _commit(f"feat{index:03d}", f"feat: capability {index}", "feat")
-        for index in range(25)
+        _commit(f"id{index:03d}", f"Change {index}", category) for index in range(25)
     ]
 
     schema = enhanced_openai_utils._release_schema(commits)
     assignments = schema["properties"]["assignments"]
-    topic_schema = schema["$defs"]["feat"]["properties"]["topic"]
+    topic_schema = schema["$defs"][category]["properties"]["topic"]
     slots = [f"topic_{index}" for index in range(1, 26)]
     descriptions = {
         slot: f"Adds capability {index}" for index, slot in enumerate(slots)
@@ -107,15 +107,16 @@ def test_schema_allows_separate_topics_for_unrelated_changes():
     assert topic_schema["enum"] == slots
     assert assignments["required"] == [commit.hash for commit in commits]
     assert all(
-        ref == {"$ref": "#/$defs/feat"} for ref in assignments["properties"].values()
+        ref == {"$ref": f"#/$defs/{category}"}
+        for ref in assignments["properties"].values()
     )
 
     payload = _assignment_payload(
         {
-            commit.hash: {"category": "feat", "topic": slot}
+            commit.hash: {"category": category, "topic": slot}
             for commit, slot in zip(commits, slots)
         },
-        {"feat": descriptions},
+        {category: descriptions},
     )
     _, entries = enhanced_openai_utils._validated_payload(payload, commits)
     assert [entry["commit_ids"] for entry in entries] == [

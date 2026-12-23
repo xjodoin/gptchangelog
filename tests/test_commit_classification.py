@@ -1,9 +1,13 @@
 import json
+from pathlib import Path
 
 import pytest
 
 from gptchangelog.enhanced_git_utils import EnhancedCommitAnalyzer
-from gptchangelog.enhanced_openai_utils import EnhancedChangelogGenerator
+from gptchangelog.enhanced_openai_utils import (
+    EnhancedChangelogGenerator,
+    _commit_category,
+)
 
 
 @pytest.fixture
@@ -191,3 +195,38 @@ def test_file_evidence_requires_all_files_to_match(analyzer):
         )
         == "feat"
     )
+
+
+@pytest.mark.parametrize(
+    "subject, paths, expected",
+    [
+        ("fix(CI): repair runner", ["tools/runner.sh"], "ci"),
+        ("fix: retry builds", [".github/workflows/build.yml"], "ci"),
+        (
+            "fix: retry reviews",
+            ["scripts/ci_review.py", "scripts/test_ci_review.py", "docs/reviews.md"],
+            "ci",
+        ),
+        ("fix: retry jobs", [".gitlab-ci.yml", "test/ci/jobs.py"], "ci"),
+        ("fix: align SDK and CI", [".gitlab-ci.yml", "app/build.gradle"], "fix"),
+        ("fix: repair CI instructions", ["README.md"], "fix"),
+        ("fix: restore feature", [], "fix"),
+        ("feat: add checks", [".gitlab-ci.yml"], "feat"),
+        ("fix(ci)!: require newer runners", [".gitlab-ci.yml"], "breaking"),
+    ],
+)
+def test_ci_fix_classification_before_drafting(analyzer, subject, paths, expected):
+    repo = analyzer.repo
+    with repo.config_writer() as config:
+        config.set_value("user", "name", "Test")
+        config.set_value("user", "email", "test@example.invalid")
+    for relative in paths:
+        path = Path(repo.working_dir) / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("test", encoding="utf-8")
+    if paths:
+        repo.index.add(paths)
+    commit = analyzer.analyze_commit(repo.index.commit(subject))
+    assert _commit_category(commit) == expected
+    if expected != "breaking":
+        assert analyzer.get_commit_statistics([commit])["by_type"] == {expected: 1}

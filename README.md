@@ -142,6 +142,13 @@ controls the final changelog model; commit processing stays on Luna. Every
 source commit ID and its locally determined category are preserved and validated
 across both stages.
 
+The release model groups related fixes by their effect on users. For example,
+separate patches for retrying an interrupted import and avoiding duplicates
+can produce one bullet about resuming imports without duplicate records.
+The JSON entry lists both source commits in `commit_ids`. Fixes scoped to CI
+or confined to recognized CI files and accompanying documentation appear under
+CI/CD. Breaking changes keep their own section.
+
 ## Output and safety controls
 
 ```text
