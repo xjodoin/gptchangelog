@@ -4,6 +4,21 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [v0.13.1] - 2026-12-23
+
+### 🐛 Bug Fixes
+
+- Group related fixes by their effect on users and list CI fixes under CI/CD. The JSON output keeps every source commit ID.
+- Preserve pending notes when a changelog starts with `## [Unreleased]` and has no document title.
+- Recognize releases merged separately into development and production when both branches contain the same released changes.
+- Allow 10 minutes for Codex to draft release notes while keeping the two-minute limit per commit batch. A local timeout now stops generation without restarting the same request.
+
+### 📚 Documentation
+
+- Updated the CLI walkthrough and made the website and repository share one release history.
+
+[Compare changes](https://github.com/xjodoin/gptchangelog/compare/v0.13.0...v0.13.1)
+
 ## [v0.13.0] - 2026-12-01
 
 ### ✨ Features
