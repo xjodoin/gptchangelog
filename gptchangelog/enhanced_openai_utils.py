@@ -699,6 +699,7 @@ class EnhancedChangelogGenerator:
             instructions=instructions,
             prompt=prompt,
             json_schema=json_schema,
+            codex_default_timeout=openai_client.CODEX_DRAFT_TIMEOUT_SECONDS,
         )
 
     def _determine_version_impact(self, commits: List[CommitInfo]) -> Tuple[str, str]:

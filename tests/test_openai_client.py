@@ -5,7 +5,9 @@ from types import SimpleNamespace
 
 import pytest
 
+import gptchangelog.cli as cli
 import gptchangelog.openai_client as provider_module
+from gptchangelog.enhanced_openai_utils import EnhancedChangelogGenerator
 from gptchangelog.openai_client import (
     BALANCED_MODEL,
     CODEX_PROVIDER,
@@ -151,6 +153,75 @@ def test_codex_structured_response_uses_cli_output_schema(monkeypatch):
     assert observed["schema"] == schema
     assert "Write release notes" in observed["prompt"]
     assert "commit data" in observed["prompt"]
+
+
+@pytest.mark.parametrize(
+    "flags,expected",
+    [
+        ([], [120, 600, 120]),
+        (["--timeout", "120"], [120, 120, 120]),
+        (["--timeout", "42.5"], [42.5, 42.5, 42.5]),
+    ],
+)
+def test_codex_draft_timeout_is_scoped_to_request(
+    monkeypatch, tmp_path, flags, expected
+):
+    timeouts = []
+
+    def fake_run(command, **kwargs):
+        timeouts.append(kwargs["timeout"])
+        output = Path(command[command.index("--output-last-message") + 1])
+        output.write_text("{}", encoding="utf-8")
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(cli, "has_codex_auth", lambda: True)
+    monkeypatch.setattr(cli, "_load_config", lambda *a, **kw: {})
+    args = cli.build_parser().parse_args(["generate", "--provider", "codex", *flags])
+    settings, _, model = cli.resolve_provider_configuration(args, tmp_path)
+    configure_provider(settings)
+    monkeypatch.setattr(provider_module.subprocess, "run", fake_run)
+    schema = {"type": "object"}
+    create_structured_response(model, "Process", "batch", schema)
+    EnhancedChangelogGenerator(model)._structured_complete("draft", schema)
+    create_structured_response(model, "Process", "batch", schema)
+    assert timeouts == expected
+
+
+def test_codex_local_timeout_stops_without_restarting(monkeypatch):
+    attempts = []
+
+    def fake_run(command, **kwargs):
+        attempts.append(kwargs["timeout"])
+        raise subprocess.TimeoutExpired(command, kwargs["timeout"])
+
+    monkeypatch.setattr(provider_module.subprocess, "run", fake_run)
+    configure_provider(ProviderSettings(provider=CODEX_PROVIDER))
+    with pytest.raises(ProviderError, match=r"600 seconds.*--timeout"):
+        EnhancedChangelogGenerator()._structured_complete("draft", {"type": "object"})
+    assert attempts == [600]
+
+
+def test_codex_transient_failure_still_retries(monkeypatch):
+    attempts = []
+
+    def fake_run(command, **kwargs):
+        attempts.append(kwargs["timeout"])
+        return subprocess.CompletedProcess(command, 1, "", "503 unavailable")
+
+    monkeypatch.setattr(provider_module.subprocess, "run", fake_run)
+    monkeypatch.setattr(provider_module.time, "sleep", lambda _: None)
+    configure_provider(ProviderSettings(provider=CODEX_PROVIDER, max_retries=1))
+    with pytest.raises(ProviderError, match="503"):
+        provider_module.create_text_response("custom", "Do", "work")
+    assert attempts == [120, 120]
+
+
+@pytest.mark.parametrize("timeout", [0, -1, float("inf"), float("nan")])
+def test_invalid_provider_timeout_rejected(timeout):
+    with pytest.raises(ProviderConfigurationError, match="timeout"):
+        configure_provider(
+            ProviderSettings(provider=CODEX_PROVIDER, timeout_seconds=timeout)
+        )
 
 
 def test_codex_failure_propagates_without_retry_for_auth_error(monkeypatch):

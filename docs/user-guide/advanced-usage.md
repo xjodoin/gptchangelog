@@ -64,6 +64,20 @@ prompt exceeds 100,000 characters or the response schema exceeds the provider's
 gptchangelog generate --since v3.0.0 --to v3.1.0
 ```
 
+## Request timeouts
+
+Codex has 120 seconds per commit batch and 600 seconds to draft the release
+notes from all batches. OpenAI requests default to 120 seconds. To override
+the limit for every request, pass a positive number of seconds.
+
+```bash
+gptchangelog generate --interactive --timeout 900
+```
+
+When the local time limit expires, GPTChangelog stops the Codex process and
+reports the timeout. Transient service errors still use `--max-retries`
+(two retries by default).
+
 ## Custom rendering
 
 Use JSON when you need HTML, Slack, or another presentation:
