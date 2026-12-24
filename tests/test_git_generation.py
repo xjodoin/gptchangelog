@@ -396,7 +396,7 @@ def test_provider_failures_are_not_reported_as_success(monkeypatch):
         )
 
 
-def test_oversized_input_uses_validated_deterministic_output(monkeypatch):
+def test_oversized_single_commit_fails_before_any_provider_request(monkeypatch):
     commits = [_commit("abc12345", "add useful feature")]
     monkeypatch.setattr(enhanced_openai_utils, "MAX_MODEL_INPUT_CHARS", 1)
 
@@ -410,12 +410,10 @@ def test_oversized_input_uses_validated_deterministic_output(monkeypatch):
         raising=False,
     )
 
-    changelog = EnhancedChangelogGenerator().generate_enhanced_changelog(
-        commits, "1.1.0", {"current_date": "2026-08-21"}
-    )
-
-    assert "This release includes 1 change." in changelog
-    assert validate_changelog(changelog, "1.1.0", "en") == []
+    with pytest.raises(ChangelogValidationError, match="abc12345 exceeds"):
+        EnhancedChangelogGenerator().generate_enhanced_changelog(
+            commits, "1.1.0", {"current_date": "2026-08-21"}
+        )
 
 
 def test_actionable_validation_rejects_fences_placeholders_and_duplicates():

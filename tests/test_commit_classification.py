@@ -230,3 +230,49 @@ def test_ci_fix_classification_before_drafting(analyzer, subject, paths, expecte
     assert _commit_category(commit) == expected
     if expected != "breaking":
         assert analyzer.get_commit_statistics([commit])["by_type"] == {expected: 1}
+
+
+@pytest.mark.parametrize(
+    ("subject", "expected"),
+    [
+        ("TK-2684 Visual tests: read-only permissions", "test"),
+        ("[PRJ-19] Update questionnaire visual references", "test"),
+        ("TK-2781 Refresh retained form rows after overlapping read failures", "fix"),
+        ("TK-2781 Refresh stale clinic forms after signing", "fix"),
+        ("TK-2684 Gate access on permissions", "fix"),
+        ("TK-2684 Prevent edits after sign-out", "fix"),
+        ("TK-2781: Add failure reports", "feat"),
+        ("[TK-34] Update the setup guide", "docs"),
+        ("TK-60 - Rotate development credentials", "chore"),
+    ],
+)
+def test_ticket_prefix_keeps_subject_classification(analyzer, subject, expected):
+    assert analyzer._infer_commit_type(subject, ["src/app.ts"]) == expected
+
+
+def test_ticket_conventional_scope_and_trailers(analyzer):
+    message = (
+        "[skip ci] TK-123: fix(api)!: retire old route\n\n"
+        "Switch clients before deploying.\n\n"
+        "Co-Authored-By: User <person@example.com>\n"
+        "BREAKING CHANGE: clients must switch to v2\n"
+        "Refs: #12\nSigned-off-by: Reviewer <review@example.com>"
+    )
+    with analyzer.repo.config_writer() as config:
+        config.set_value("user", "name", "Test")
+        config.set_value("user", "email", "test@example.invalid")
+    commit = analyzer.analyze_commit(analyzer.repo.index.commit(message))
+    assert commit.commit_type == "fix"
+    assert commit.scope == "api"
+    assert commit.is_breaking
+    assert commit.issue_refs == ["TK-123", "#12"]
+    assert commit.message == (
+        "retire old route\n\nSwitch clients before deploying.\n\n"
+        "BREAKING CHANGE: clients must switch to v2\nRefs: #12"
+    )
+
+
+def test_issue_references_ignore_similarly_named_terms_in_prose(analyzer):
+    assert analyzer._extract_issue_references(
+        "Use the ICD-10 expansion (TK-42)\n\nRefs: TK-41"
+    ) == ["TK-42", "TK-41"]

@@ -35,6 +35,25 @@ CommitInfo = namedtuple(
 )
 
 
+_ISSUE_KEY = r"\b[A-Z][A-Z0-9_]+-\d+\b"
+_ATTRIBUTION = re.compile(
+    r"^(?:co-authored-by|signed-off-by|reviewed-by|tested-by|acked-by|"
+    r"reported-by|suggested-by|approved-by|change-id):[ \t].*$",
+    re.IGNORECASE,
+)
+
+
+def strip_git_metadata(message: str) -> str:
+    """Remove attribution lines in the final paragraph, retaining release footers."""
+    lines = message.strip().splitlines()
+    for index in range(len(lines) - 1, 0, -1):
+        if not lines[index].strip():
+            break
+        if _ATTRIBUTION.match(lines[index]):
+            del lines[index]
+    return "\n".join(lines).rstrip()
+
+
 class EnhancedCommitAnalyzer:
     """Enhanced commit analyzer with better categorization and grouping."""
 
@@ -126,7 +145,7 @@ class EnhancedCommitAnalyzer:
         version bump.
         """
         del files_changed  # Kept in the public method signature for compatibility.
-        normalized = self._strip_ci_prefix(message.lstrip())
+        normalized = self._strip_subject_prefixes(message.lstrip())
 
         if re.match(r"^[A-Za-z][\w-]*(?:\([^)]+\))?!\s*:", normalized):
             return True
@@ -138,8 +157,8 @@ class EnhancedCommitAnalyzer:
         return len(footer_blocks) == 2 and has_breaking_change_footer(footer_blocks[1])
 
     @staticmethod
-    def _strip_ci_prefix(message: str) -> str:
-        """Remove recognized CI control prefixes before parsing a subject."""
+    def _strip_subject_prefixes(message: str, *, keep_issues: bool = False) -> str:
+        """Ignore leading CI controls and issue keys when classifying a subject."""
         prefix = re.compile(
             r"^(?:(?:skip[-_](?:tests?|ci)|ci[-_]skip|no[-_](?:tests?))"
             r"\s*(?:[-:|]\s*)|\[(?:skip ci|ci skip|skip tests?)\]\s*)",
@@ -148,6 +167,13 @@ class EnhancedCommitAnalyzer:
         normalized = message
         while True:
             stripped = prefix.sub("", normalized, count=1)
+            if not keep_issues:
+                stripped = re.sub(
+                    rf"^(?:\[{_ISSUE_KEY}\]|{_ISSUE_KEY})(?:[ \t]*[:|\-][ \t]*|[ \t]+)",
+                    "",
+                    stripped,
+                    count=1,
+                )
             if stripped == normalized:
                 return normalized
             normalized = stripped.lstrip()
@@ -161,7 +187,13 @@ class EnhancedCommitAnalyzer:
             r"(?:issue|Issue)\s+#?(\d+)",
         ]
 
-        refs = []
+        # Only use ticket positions and explicit references. Terms such as
+        # "the ICD-10 expansion" in prose also look like tracker keys.
+        refs = re.findall(
+            rf"(?:^|[\[(]|(?:[Rr]efs?|[Ff]ixes|[Cc]loses|[Rr]esolves):?\s+)({_ISSUE_KEY})",
+            self._strip_subject_prefixes(message, keep_issues=True),
+            re.MULTILINE,
+        )
         for pattern in patterns:
             matches = re.findall(pattern, message, re.IGNORECASE)
             refs.extend([f"#{match}" for match in matches])
@@ -175,7 +207,7 @@ class EnhancedCommitAnalyzer:
         # Pattern for conventional commit format
         pattern = r"^(?P<type>[A-Za-z][\w-]*)(\((?P<scope>[^)]+)\))?(?P<breaking>!)?\s*:\s*(?P<message>.+)$"
 
-        normalized = self._strip_ci_prefix(message.strip())
+        normalized = self._strip_subject_prefixes(message.strip())
         subject, separator, remainder = normalized.partition("\n")
         match = re.match(pattern, subject.strip())
 
@@ -207,10 +239,32 @@ class EnhancedCommitAnalyzer:
         filename = normalized.rsplit("/", 1)[-1]
         parts = normalized.split("/")
         return (
-            any(part in {"test", "tests", "spec", "specs"} for part in parts)
+            any(
+                part
+                in {
+                    "test",
+                    "tests",
+                    "spec",
+                    "specs",
+                    "__tests__",
+                    "visual-tests",
+                    "bitmaps_reference",
+                }
+                for part in parts
+            )
             or filename.startswith("test_")
             or filename.endswith(
-                ("_test.py", ".test.js", ".test.ts", ".spec.js", ".spec.ts")
+                (
+                    "_test.py",
+                    ".test.js",
+                    ".test.ts",
+                    ".spec.js",
+                    ".spec.ts",
+                    ".test.tsx",
+                    ".test.jsx",
+                    ".spec.tsx",
+                    ".spec.jsx",
+                )
             )
         )
 
@@ -244,8 +298,15 @@ class EnhancedCommitAnalyzer:
 
     def _infer_commit_type(self, message: str, files_changed: List[str]) -> str:
         """Infer commit type from message and file changes."""
-        subject = self._strip_ci_prefix(message).split("\n", 1)[0].strip()
+        subject = self._strip_subject_prefixes(message).split("\n", 1)[0].strip()
         message_lower = subject.lower()
+
+        if re.search(
+            r"^(?:visual (?:tests?|regression|references?)\b|cover\b.*\bin (?:visual )?regression tests?\b|"
+            r"(?:update|align|regenerate|refresh|stabilize)\b.*\bvisual (?:references?|captures?|tests?|scenarios?)\b)",
+            message_lower,
+        ):
+            return "test"
 
         # Subject-led documentation and test work must win over generic verbs
         # such as "add".  The patterns intentionally require the documented or
@@ -265,7 +326,7 @@ class EnhancedCommitAnalyzer:
         if re.search(
             r"^(?:tests?|testing)\b|"
             r"^(?:add|create|write|update|improve|expand)\s+"
-            r"(?:(?:new|more|additional|comprehensive|unit|integration|regression|legacy)\s+)*"
+            r"(?:(?:new|more|additional|comprehensive|unit|integration|regression|legacy|visual)\s+)*"
             r"(?:tests?|testing|coverage)\b",
             message_lower,
         ):
@@ -278,6 +339,16 @@ class EnhancedCommitAnalyzer:
 
         if files_changed and all(self._is_test_path(path) for path in files_changed):
             return "test"
+
+        # Corrective subjects often describe the failure without saying "fix".
+        if re.search(
+            r"^(?:prevent|restore|avoid|guard|preserve|fail closed|never|gate)\b|"
+            r"\b(?:no longer|stale|rollback|unsaved|denied|rejected|failures?)\b",
+            message_lower,
+        ) and not re.match(
+            r"^(?:add|create|introduce|implement|support|enable)\b", message_lower
+        ):
+            return "fix"
 
         # Fix indicators
         if re.search(r"\b(fix|resolve|correct|patch|bug)\b", message_lower):
@@ -325,7 +396,7 @@ class EnhancedCommitAnalyzer:
 
     def analyze_commit(self, commit) -> CommitInfo:
         """Analyze a single commit and extract detailed information."""
-        message = self._commit_message_as_text(commit.message).strip()
+        message = strip_git_metadata(self._commit_message_as_text(commit.message))
         stats = commit.stats
         files_changed = list(stats.files)
 
@@ -382,7 +453,9 @@ class EnhancedCommitAnalyzer:
             return True
 
         normalized = re.sub(
-            r"\s+", " ", self._strip_ci_prefix(first_line.strip()).lower()
+            r"\s+",
+            " ",
+            self._strip_subject_prefixes(first_line.strip(), keep_issues=True).lower(),
         )
 
         # Preserve explicit conventional commit prefixes regardless of length

@@ -8,7 +8,7 @@ GPTChangelog keeps release mechanics deterministic: Git ranges are validated loc
 
 - Conventional-commit analysis with noise filtering and source commit tracking
 - Deterministic semantic-version increments
-- GPT-6 Luna commit processing in batches, followed by one structured release draft
+- GPT-6 Luna commit processing in batches, followed by structured release drafting
 - GPT-6.2 Sol by default for OpenAI and Codex
 - Markdown and JSON output with auditable entry-to-commit provenance
 - English, French, and Spanish rendering
@@ -140,9 +140,15 @@ Before drafting the release, GPT-6 Luna condenses commit messages in batches of
 up to 40, using its default reasoning effort. The selected profile or `--model`
 controls the final changelog model; commit processing stays on Luna. Every
 source commit ID and its locally determined category are preserved and validated
-across both stages.
+at every stage. If the condensed history still exceeds the input or schema
+limit, GPTChangelog groups smaller drafts and combines their topics. A record
+that cannot fit or a set of topics that cannot be reduced safely stops
+generation before any file is written.
 
-The release model groups related fixes by their effect on users. For example,
+The release model groups related changes by outcome in every section,
+including Maintenance and Tests. GPTChangelog removes Git attribution
+trailers and recognizes leading issue keys such as `TK-123` before classifying
+the subject. For example,
 separate patches for retrying an interrupted import and avoiding duplicates
 can produce one bullet about resuming imports without duplicate records.
 The JSON entry lists both source commits in `commit_ids`. Fixes scoped to CI

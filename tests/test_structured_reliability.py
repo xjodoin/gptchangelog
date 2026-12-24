@@ -124,25 +124,31 @@ def test_schema_allows_separate_topics_for_unrelated_changes(category):
     ]
 
 
-def test_schema_budget_fallback_preserves_all_commits(monkeypatch):
+def test_irreducible_schema_stops_instead_of_dumping_commit_messages(monkeypatch):
     commits = [
         _commit("feat001", "Add reports", "feat"),
         _commit("feat002", "Add scheduling", "feat"),
     ]
     monkeypatch.setattr(enhanced_openai_utils, "MAX_STRUCTURED_ENUM_VALUES", 2)
+    calls = []
 
-    def unexpected(**kwargs):
-        pytest.fail("An oversized schema should never reach the provider")
+    def respond(**kwargs):
+        schema = kwargs["json_schema"]
+        calls.append(schema["title"])
+        if schema["title"] == "gptchangelog_commit_messages":
+            return {c.hash: c.message for c in commits}
+        (key,) = schema["properties"]["assignments"]["required"]
+        return _assignment_payload(
+            {key: {"category": "feat", "topic": "topic_1"}},
+            {"feat": {"topic_1": "Independent feature " + key}},
+        )
 
-    monkeypatch.setattr(openai_client, "create_structured_response", unexpected)
-    result = EnhancedChangelogGenerator().generate_enhanced_changelog_result(
-        commits, "1.3.0", {"current_date": "2026-11-30"}
-    )
-
-    assert result.used_fallback
-    assert [entry.commit_ids for entry in result.entries] == [
-        (commit.hash,) for commit in commits
-    ]
+    monkeypatch.setattr(openai_client, "create_structured_response", respond)
+    with pytest.raises(ChangelogValidationError, match="smaller release range"):
+        EnhancedChangelogGenerator().generate_enhanced_changelog_result(
+            commits, "1.3.0", {}
+        )
+    assert calls == ["gptchangelog_commit_messages"] + ["gptchangelog_release"] * 2
 
 
 def test_assignment_contract_rejects_terra_like_cross_category_output():

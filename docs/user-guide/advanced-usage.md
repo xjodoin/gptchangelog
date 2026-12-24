@@ -28,8 +28,8 @@ jq -r '.version' release.json
 The JSON object includes repository metadata, range labels and commit SHAs, version, changelog,
 contributors, statistics, validation results, both model IDs, and a
 `provenance` object. Provenance contains normalized entries with source commit
-IDs, source and covered commit counts, and whether deterministic large-input
-fallback was used. An empty or fully filtered range returns `status: no_changes`,
+IDs and source and covered commit counts. The legacy `used_fallback` field
+remains `false` for grouped drafts. An empty or fully filtered range returns `status: no_changes`,
 a null version, and zero commit counts without contacting a provider.
 
 ```bash
@@ -56,9 +56,14 @@ Validation checks:
 
 ## Large ranges
 
-GPTChangelog emits deterministic entries for the full analyzed range when the
-prompt exceeds 100,000 characters or the response schema exceeds the provider's
-1,000-value enum limit. Prefer explicit release ranges for more useful AI summaries.
+GPTChangelog condenses up to 40 commits per request. If the resulting
+draft prompt exceeds 100,000 characters or the schema exceeds 1,000 enum
+values, it groups smaller sets of changes first. This can require additional
+model calls. Every final entry lists its original commit IDs in JSON.
+
+If a single record is too large or the topics cannot be combined within
+the limits, generation stops without writing a changelog. The error identifies
+the oversized record or suggests choosing a smaller release range.
 
 ```bash
 gptchangelog generate --since v3.0.0 --to v3.1.0
@@ -66,8 +71,8 @@ gptchangelog generate --since v3.0.0 --to v3.1.0
 
 ## Request timeouts
 
-Codex has 120 seconds per commit batch and 600 seconds to draft the release
-notes from all batches. OpenAI requests default to 120 seconds. To override
+Codex has 120 seconds per commit batch and 600 seconds per release
+drafting request. OpenAI requests default to 120 seconds. To override
 the limit for every request, pass a positive number of seconds.
 
 ```bash
