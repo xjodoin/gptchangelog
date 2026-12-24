@@ -55,9 +55,10 @@ for entry in result.entries:
 
 Semantic versioning, category assignment, localization, and Markdown rendering
 are local. GPT-6 Luna processes commit messages in batches using its default
-reasoning effort, then the selected model receives one structured request for
-the release summary and bounded topics. Its schema requires an assignment for every known source
-commit ID and fixes each assignment to the locally determined category.
+reasoning effort. The selected model drafts the release summary and topics
+in one request when possible. For larger inputs it first groups smaller sets
+of records. Each request requires a topic assignment for every input ID and
+preserves the locally determined category.
 
 `generate_enhanced_changelog_result(...)` is the preferred auditing API. It
 returns `EnhancedGenerationResult` with `changelog`, `version`, `summary`,

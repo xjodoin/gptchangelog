@@ -13,7 +13,7 @@ GPTChangelog generates source-grounded release notes from Git history while keep
 - Includes the root commit correctly for first releases
 - Classifies conventional and inferred commit types
 - Calculates the next semantic version locally
-- Processes commit messages with GPT-6 Luna, then requests one release-note draft
+- Processes commit messages with GPT-6 Luna, then drafts release notes by outcome
 - Requires source commit IDs for generated entries
 - Renders consistent English, French, or Spanish Markdown
 - Rejects malformed or duplicate releases

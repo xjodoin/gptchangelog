@@ -54,12 +54,12 @@ local validation reject omitted or unknown IDs and invalid descriptions. Only
 message text changes; original metadata, categories, and version decisions are
 retained. The selected release model then receives the processed messages.
 
-Commit data is delimited as untrusted source content in both stages. The final
-dynamic strict schema contains a summary, one
-required assignment property for every selected commit ID, and topic descriptions.
+Commit data is delimited as untrusted source content at every stage. Each draft
+schema contains a summary, one required assignment property per input ID,
+and topic descriptions.
 The release model groups commits by outcome across all batches within a
 category. Each topic produces one sentence and retains its source IDs in JSON.
-For Bug Fixes and CI/CD sections with at least 24 commits, the prompt suggests
+For every section with at least 24 records, the prompt suggests
 roughly one topic per six commits. This is a writing guideline. The schema
 still allows a separate topic for every commit, so unrelated changes and
 required actions can remain distinct.
@@ -75,8 +75,14 @@ the Responses API with Structured Outputs. The Codex provider delegates
 authentication and execution to the supported Codex client instead of parsing
 cached credentials, and ignores personal Codex configuration to retain model defaults.
 
-Large histories are bounded before model use. Inputs above the safety limit use
-validated deterministic entries so no source commit is silently truncated.
+Each preprocessing request is bounded separately. Only condensed messages
+are measured against the draft budget. Requests over 100,000 characters or
+1,000 enum values split at record boundaries. Each partial draft is validated
+before its topics become inputs to the next pass. A topic uses its first ID
+as a representative and keeps the full mapping to source commits locally.
+The final assignments expand back into the original IDs. If a record cannot
+fit or a pass reduces neither the record count nor the request count, the
+command fails before writing output.
 
 ## Rendering and validation
 
