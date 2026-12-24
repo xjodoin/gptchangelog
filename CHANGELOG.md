@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [v0.13.2] - 2026-12-24
+
+### 🐛 Bug Fixes
+
+- Group related changes in every section, including Maintenance and Tests. Large releases are condensed in batches, with additional grouping passes when needed. The JSON output preserves each source commit ID and category.
+- Recognize ticket prefixes when classifying commits, identify visual tests more accurately, and remove Git attribution trailers from release notes.
+- Stop with a clear error if a record is too large or grouping cannot reduce the draft enough. This prevents oversized releases from being written as raw commit messages.
+
+[Compare changes](https://github.com/xjodoin/gptchangelog/compare/v0.13.1...v0.13.2)
+
 ## [v0.13.1] - 2026-12-23
 
 ### 🐛 Bug Fixes
