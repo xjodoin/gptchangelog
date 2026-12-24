@@ -93,7 +93,7 @@
     <meta property="og:image:alt" content="GPTChangelog logo">
   
   <meta property="article:published_time" content="<span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="March 10, 2025 23:49:38 UTC">March 10, 2025</span>">
-  <meta property="article:modified_time" content="<span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 23, 2026 16:55:42 UTC">December 23, 2026</span>">
+  <meta property="article:modified_time" content="<span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 24, 2026 14:59:59 UTC">December 24, 2026</span>">
 
   
   <meta name="twitter:card" content="summary_large_image">
@@ -1057,8 +1057,8 @@
 <p>The JSON object includes repository metadata, range labels and commit SHAs, version, changelog,
 contributors, statistics, validation results, both model IDs, and a
 <code>provenance</code> object. Provenance contains normalized entries with source commit
-IDs, source and covered commit counts, and whether deterministic large-input
-fallback was used. An empty or fully filtered range returns <code>status: no_changes</code>,
+IDs and source and covered commit counts. The legacy <code>used_fallback</code> field
+remains <code>false</code> for grouped drafts. An empty or fully filtered range returns <code>status: no_changes</code>,
 a null version, and zero commit counts without contacting a provider.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>jq<span class="w"> </span><span class="s1">'.provenance | {source_commit_count, covered_commit_count, entries}'</span><span class="w"> </span>release.json
 </code></pre></div>
@@ -1078,14 +1078,18 @@ a null version, and zero commit counts without contacting a provider.</p>
 <li>safe insertion into the target changelog</li>
 </ul>
 <h2 id="large-ranges">Large ranges<a class="headerlink" href="#large-ranges" title="Permanent link">&para;</a></h2>
-<p>GPTChangelog emits deterministic entries for the full analyzed range when the
-prompt exceeds 100,000 characters or the response schema exceeds the provider's
-1,000-value enum limit. Prefer explicit release ranges for more useful AI summaries.</p>
+<p>GPTChangelog condenses up to 40 commits per request. If the resulting
+draft prompt exceeds 100,000 characters or the schema exceeds 1,000 enum
+values, it groups smaller sets of changes first. This can require additional
+model calls. Every final entry lists its original commit IDs in JSON.</p>
+<p>If a single record is too large or the topics cannot be combined within
+the limits, generation stops without writing a changelog. The error identifies
+the oversized record or suggests choosing a smaller release range.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>gptchangelog<span class="w"> </span>generate<span class="w"> </span>--since<span class="w"> </span>v3.0.0<span class="w"> </span>--to<span class="w"> </span>v3.1.0
 </code></pre></div>
 <h2 id="request-timeouts">Request timeouts<a class="headerlink" href="#request-timeouts" title="Permanent link">&para;</a></h2>
-<p>Codex has 120 seconds per commit batch and 600 seconds to draft the release
-notes from all batches. OpenAI requests default to 120 seconds. To override
+<p>Codex has 120 seconds per commit batch and 600 seconds per release
+drafting request. OpenAI requests default to 120 seconds. To override
 the limit for every request, pass a positive number of seconds.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>gptchangelog<span class="w"> </span>generate<span class="w"> </span>--interactive<span class="w"> </span>--timeout<span class="w"> </span><span class="m">900</span>
 </code></pre></div>
@@ -1129,7 +1133,7 @@ reports the timeout. Transient service errors still use <code>--max-retries</cod
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 23, 2026 16:55:42 UTC">December 23, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 24, 2026 14:59:59 UTC">December 24, 2026</span>
   </span>
 
     
